@@ -50,7 +50,7 @@ const stripFence = t => t.trim().match(/^```[^\r\n]*\r?\n([\s\S]*)\r?\n```$/)?.[
 
 async function ask(model, thinking, system, user) {
   const key = getApiKey();
-  if (!key) throw new Error('No DeepSeek API key. The user saves it in ~/.claude/.deepseek_key (see CAI-DAT-TEAM-AI.md).');
+  if (!key) throw new Error('No DeepSeek API key. The user saves it in ~/.claude/.deepseek_key (see CAI-DAT-*.md).');
   const res = await fetch(`${BASE_URL}/chat/completions`, {
     method: 'POST', signal: AbortSignal.timeout(600000),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },

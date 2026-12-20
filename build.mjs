@@ -1,10 +1,16 @@
-// Builds CAI-DAT-TEAM-AI.md = huong-dan.md + every file in src/.
+// Builds one installer per lead: CAI-DAT-<LEAD>.md = huong-dan.md (filled in) + every file in src/.
 import fs from 'node:fs';
-const FILES = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
+export const FILES = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md',
+  'nexus-core.mjs', 'nexus-mcp.mjs', 'nexus.mjs', 'nexus-install.mjs', 'nexus-SKILL.md', 'nexus-LICENSE.md'];
+export const LEADS = {
+  claude: { file: 'CAI-DAT-CLAUDE.md', LEAD: 'Claude Code', SKILL_PATH: '$HOME\\.claude\\skills\\team-ai\\SKILL.md' },
+  codex: { file: 'CAI-DAT-CODEX.md', LEAD: 'Codex', SKILL_PATH: '$HOME\\.codex\\skills\\team-ai\\SKILL.md' },
+  agy: { file: 'CAI-DAT-ANTIGRAVITY.md', LEAD: 'Antigravity', SKILL_PATH: '$HOME\\.gemini\\config\\skills\\team-ai\\SKILL.md' },
+};
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-export const build = () => read('huong-dan.md') + FILES.map(f => {
+export const build = id => read('huong-dan.md').replace(/\{\{(\w+)\}\}/g, (_, k) => k === 'ID' ? id : LEADS[id][k]) + FILES.map(f => {
   const text = read(`src/${f}`);
   if (text.includes('~~~~~~') || !text.endsWith('\n')) throw new Error(`${f} cannot be embedded`);
   return `\n<!-- FILE: ${f} -->\n~~~~~~${f.endsWith('.mjs') ? 'js' : 'markdown'}\n${text}~~~~~~\n`;
 }).join('');
-if (import.meta.main) fs.writeFileSync(new URL('CAI-DAT-TEAM-AI.md', import.meta.url), build());
+if (import.meta.main) for (const id in LEADS) fs.writeFileSync(new URL(LEADS[id].file, import.meta.url), build(id));
