@@ -2,7 +2,7 @@
 name: team-ai
 description: >-
   Bảng điểm danh và điều phối team AI (Codex, Antigravity, DeepSeek, fast-scout) theo từng dự án.
-  Dùng khi người dùng nói "team của tôi đâu", "điểm danh", "gọi team", "ai đang có mặt", "chọn AI cho dự án",
+  Dùng khi người dùng nói "team của tôi đâu", "ae ơi", "anh em ơi", "điểm danh", "gọi team", "ai đang có mặt", "chọn AI cho dự án",
   "đổi team" hoặc câu gần nghĩa; khi họ bảo giao việc cho Codex / Antigravity / DeepSeek; hoặc khi làm việc
   nhiều bước trong dự án có .claude/team.json liệt kê AI khác.
 ---

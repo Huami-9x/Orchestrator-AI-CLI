@@ -1,6 +1,6 @@
 # Orchestrator AI
 
-Claude Code điều phối Codex, Antigravity và DeepSeek. Cài một lần cho cả máy, mỗi dự án tự chọn AI bằng câu "điểm danh" hoặc "team của tôi đâu".
+Claude Code điều phối Codex, Antigravity và DeepSeek. Cài một lần cho cả máy, mỗi dự án tự chọn AI bằng câu "ae ơi", "điểm danh" hoặc "team của tôi đâu".
 
 **Cài trên máy mới:** đưa [CAI-DAT-TEAM-AI.md](CAI-DAT-TEAM-AI.md) cho Claude Code và gõ "cài theo file này". File đó chứa đủ mọi script, không cần tải repo này.
 

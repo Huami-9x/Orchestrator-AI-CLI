@@ -96,7 +96,7 @@ Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" l�
 ## 6. Dùng hằng ngày
 
 1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `worker-codex <tên thư mục dự án>`, bên Antigravity tạo chat `worker-agy <tên thư mục dự án>`.
-2. Trong Claude Code, ở dự án đó, gõ "điểm danh" hoặc "team của tôi đâu" và tích chọn AI.
+2. Trong Claude Code, ở dự án đó, gõ "ae ơi", "anh em ơi", "điểm danh" hoặc "team của tôi đâu" và tích chọn AI.
 3. Giao việc cho Claude như bình thường.
 
 Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì chỉ Claude làm. App nào không mở thì AI đó vắng và được bỏ qua.
@@ -489,7 +489,7 @@ readline.createInterface({ input: process.stdin }).on('line', handle);
 name: team-ai
 description: >-
   Bảng điểm danh và điều phối team AI (Codex, Antigravity, DeepSeek, fast-scout) theo từng dự án.
-  Dùng khi người dùng nói "team của tôi đâu", "điểm danh", "gọi team", "ai đang có mặt", "chọn AI cho dự án",
+  Dùng khi người dùng nói "team của tôi đâu", "ae ơi", "anh em ơi", "điểm danh", "gọi team", "ai đang có mặt", "chọn AI cho dự án",
   "đổi team" hoặc câu gần nghĩa; khi họ bảo giao việc cho Codex / Antigravity / DeepSeek; hoặc khi làm việc
   nhiều bước trong dự án có .claude/team.json liệt kê AI khác.
 ---
