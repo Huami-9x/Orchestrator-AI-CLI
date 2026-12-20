@@ -95,7 +95,7 @@ Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" l�
 
 ## 6. Dùng hằng ngày
 
-1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `worker-codex <tên thư mục dự án>`, bên Antigravity tạo chat `worker-agy <tên thư mục dự án>`.
+1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `team-codex <tên thư mục dự án>`, bên Antigravity tạo chat `team-agy <tên thư mục dự án>`.
 2. Trong Claude Code, ở dự án đó, gõ "ae ơi", "anh em ơi", "điểm danh" hoặc "team của tôi đâu" và tích chọn AI.
 3. Giao việc cho Claude như bình thường.
 
@@ -329,10 +329,10 @@ export function codexFullUntil(dir = path.join(HOME, '.codex', 'sessions')) {
 }
 const when = ms => new Date(ms).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
-// "worker-codex <project folder>" wins over the shared "worker-codex", so two projects never mix.
+// "team-codex <project folder>" wins over the shared "team-codex", so two projects never mix.
 export function pickChat(chats, app, project, norm) {
   const open = chats.filter(c => c.app === app && !c.archived);
-  for (const title of [`worker-${app} ${project}`, `worker-${app}`]) {
+  for (const title of [`team-${app} ${project}`, `team-${app}`]) {
     const hit = open.filter(c => norm(c.title) === norm(title));
     if (hit.length) return { title: hit[0].title, to: `${app}:${hit[0].id}`, duplicates: hit.length - 1 };
   }
@@ -357,8 +357,8 @@ export async function status(dir) {
       : !nexus ? 'chưa cài Ui_Nexus_Agent'
       : !running.has(a.exe) ? 'app chưa mở'
       : fullUntil(id) ? `tạm vắng: hết hạn mức, có lại khoảng ${when(fullUntil(id))}`
-      : !chat ? `chưa có chat "worker-${id} ${project}"`
-      : chat.duplicates ? `có ${chat.duplicates + 1} chat trùng tên, hãy đổi tên thành "worker-${id} ${project}"` : 'có mặt';
+      : !chat ? `chưa có chat "team-${id} ${project}"`
+      : chat.duplicates ? `có ${chat.duplicates + 1} chat trùng tên, hãy đổi tên thành "team-${id} ${project}"` : 'có mặt';
     ais[id] = { name: a.name, present: note === 'có mặt', note, selected: team.ai.includes(id), ...(chat ? { chat: chat.title, to: chat.to } : {}) };
   }
   const money = fullUntil('deepseek') ? { ok: false, note: `tạm vắng tới khoảng ${when(fullUntil('deepseek'))}` } : await balance();
@@ -506,7 +506,7 @@ Claude là điều phối viên: lập kế hoạch, giao việc, kiểm tra k�
    Với DeepSeek, ghi rõ: nội dung file được giao sẽ gửi lên máy chủ DeepSeek và tính tiền theo lượng dùng.
    Không có công cụ đó thì hiện danh sách đánh số và chờ trả lời.
 4. Lưu: `node "$HOME/Tools/orchestrator-ai/team.mjs" set codex,agy "<thư mục gốc dự án>"` (tên: `codex`, `agy`, `deepseek`, `fast-scout`; không chọn ai thì `none`).
-5. Nếu AI được chọn đang vắng, nói một dòng cách gọi: mở app, tạo chat tên `worker-codex <tên thư mục dự án>` hoặc `worker-agy <tên thư mục dự án>` trong đúng dự án đó.
+5. Nếu AI được chọn đang vắng, nói một dòng cách gọi: mở app, tạo chat tên `team-codex <tên thư mục dự án>` hoặc `team-agy <tên thư mục dự án>` trong đúng dự án đó.
 
 Chỉ người dùng được đổi team. Không tự thêm AI vào `team.json`.
 

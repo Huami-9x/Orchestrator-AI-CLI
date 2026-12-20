@@ -115,13 +115,13 @@ test('DeepSeek balance and away mark', async () => {
   } finally { api.close(); }
 });
 
-test('worker chat: project name first, duplicates reported, others ignored', () => {
+test('team chat: project name first, duplicates reported, others ignored', () => {
   const norm = s => s.toLowerCase(), c = (app, id, title, archived) => ({ app, id, title, archived });
-  const chats = [c('codex', '1', 'worker-codex'), c('codex', '2', 'worker-codex shop'), c('codex', '3', 'worker-codex blog'), c('agy', '4', 'worker-agy'), c('agy', '5', 'worker-agy'), c('agy', '6', 'worker-agy x', true)];
+  const chats = [c('codex', '1', 'team-codex'), c('codex', '2', 'team-codex shop'), c('codex', '3', 'team-codex blog'), c('agy', '4', 'team-agy'), c('agy', '5', 'team-agy'), c('agy', '6', 'team-agy x', true)];
   assert.equal(pickChat(chats, 'codex', 'shop', norm).to, 'codex:2');
   assert.equal(pickChat(chats, 'codex', 'new', norm).to, 'codex:1');
   assert.equal(pickChat(chats, 'agy', 'x', norm).duplicates, 1);
-  assert.equal(pickChat([c('codex', '3', 'worker-codex blog')], 'codex', 'shop', norm), null);
+  assert.equal(pickChat([c('codex', '3', 'team-codex blog')], 'codex', 'shop', norm), null);
 });
 
 test('DeepSeek: team gate, file limits, writes only complete answers', async () => {

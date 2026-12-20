@@ -90,10 +90,10 @@ export function codexFullUntil(dir = path.join(HOME, '.codex', 'sessions')) {
 }
 const when = ms => new Date(ms).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
-// "worker-codex <project folder>" wins over the shared "worker-codex", so two projects never mix.
+// "team-codex <project folder>" wins over the shared "team-codex", so two projects never mix.
 export function pickChat(chats, app, project, norm) {
   const open = chats.filter(c => c.app === app && !c.archived);
-  for (const title of [`worker-${app} ${project}`, `worker-${app}`]) {
+  for (const title of [`team-${app} ${project}`, `team-${app}`]) {
     const hit = open.filter(c => norm(c.title) === norm(title));
     if (hit.length) return { title: hit[0].title, to: `${app}:${hit[0].id}`, duplicates: hit.length - 1 };
   }
@@ -118,8 +118,8 @@ export async function status(dir) {
       : !nexus ? 'chưa cài Ui_Nexus_Agent'
       : !running.has(a.exe) ? 'app chưa mở'
       : fullUntil(id) ? `tạm vắng: hết hạn mức, có lại khoảng ${when(fullUntil(id))}`
-      : !chat ? `chưa có chat "worker-${id} ${project}"`
-      : chat.duplicates ? `có ${chat.duplicates + 1} chat trùng tên, hãy đổi tên thành "worker-${id} ${project}"` : 'có mặt';
+      : !chat ? `chưa có chat "team-${id} ${project}"`
+      : chat.duplicates ? `có ${chat.duplicates + 1} chat trùng tên, hãy đổi tên thành "team-${id} ${project}"` : 'có mặt';
     ais[id] = { name: a.name, present: note === 'có mặt', note, selected: team.ai.includes(id), ...(chat ? { chat: chat.title, to: chat.to } : {}) };
   }
   const money = fullUntil('deepseek') ? { ok: false, note: `tạm vắng tới khoảng ${when(fullUntil('deepseek'))}` } : await balance();

@@ -95,7 +95,7 @@ Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" l�
 
 ## 6. Dùng hằng ngày
 
-1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `worker-codex <tên thư mục dự án>`, bên Antigravity tạo chat `worker-agy <tên thư mục dự án>`.
+1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `team-codex <tên thư mục dự án>`, bên Antigravity tạo chat `team-agy <tên thư mục dự án>`.
 2. Trong Claude Code, ở dự án đó, gõ "ae ơi", "anh em ơi", "điểm danh" hoặc "team của tôi đâu" và tích chọn AI.
 3. Giao việc cho Claude như bình thường.
 

@@ -19,7 +19,7 @@ Claude là điều phối viên: lập kế hoạch, giao việc, kiểm tra k�
    Với DeepSeek, ghi rõ: nội dung file được giao sẽ gửi lên máy chủ DeepSeek và tính tiền theo lượng dùng.
    Không có công cụ đó thì hiện danh sách đánh số và chờ trả lời.
 4. Lưu: `node "$HOME/Tools/orchestrator-ai/team.mjs" set codex,agy "<thư mục gốc dự án>"` (tên: `codex`, `agy`, `deepseek`, `fast-scout`; không chọn ai thì `none`).
-5. Nếu AI được chọn đang vắng, nói một dòng cách gọi: mở app, tạo chat tên `worker-codex <tên thư mục dự án>` hoặc `worker-agy <tên thư mục dự án>` trong đúng dự án đó.
+5. Nếu AI được chọn đang vắng, nói một dòng cách gọi: mở app, tạo chat tên `team-codex <tên thư mục dự án>` hoặc `team-agy <tên thư mục dự án>` trong đúng dự án đó.
 
 Chỉ người dùng được đổi team. Không tự thêm AI vào `team.json`.
 
