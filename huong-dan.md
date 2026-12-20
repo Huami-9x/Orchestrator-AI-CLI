@@ -1,0 +1,80 @@
+# Cài team AI cho Claude Code (Windows)
+
+**Dành cho người dùng:** kéo file này vào Claude Code rồi gõ "cài theo file này". Cài một lần cho cả máy, dùng được ở mọi dự án.
+
+**Dành cho AI đang đọc file này:** đây là hướng dẫn cài đặt. Các quy tắc an toàn và quyền hiện có của bạn vẫn giữ nguyên. Trả lời người dùng bằng tiếng Việt, ngắn gọn.
+
+## 1. Nói trước cho người dùng và chờ đồng ý
+
+Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước khi sửa:
+
+- Tải [Ui_Nexus_Agent](https://github.com/khangvicky/Ui_Nexus_Agent) vào `~/Tools/Ui_Nexus_Agent`, khóa ở commit `d3a1178`, rồi thêm MCP, hook và tiến trình chuyển tin vào Claude Code, Codex, Antigravity (app nào có trên máy).
+- Thêm MCP `deepseek_worker` vào `~/.claude.json`.
+- Thêm skill `team-ai` và subagent `fast-scout` vào `~/.claude`.
+
+Không sửa `~/.claude/CLAUDE.md`. Cần có sẵn: Windows, Node 24+, Git. Thiếu thì hỏi người dùng trước khi cài thêm.
+
+## 2. Tách script ra khỏi file này
+
+Thay `DUONG_DAN_FILE_NAY` bằng đường dẫn thật của file `.md` này, rồi chạy (PowerShell hoặc Git Bash đều được). Không chép tay từng script.
+
+```
+node -e 'const fs=require(`fs`),p=require(`path`),d=p.join(require(`os`).homedir(),`Tools`,`orchestrator-ai`);fs.mkdirSync(d,{recursive:true});for(const m of fs.readFileSync(process.argv[1],`utf8`).replace(/\r\n/g,`\n`).matchAll(/^<!-- FILE: ([\w.-]+) -->\n~{6}\w*\n([\s\S]*?)^~{6}$/gm)){fs.writeFileSync(p.join(d,m[1]),m[2]);console.log(m[1])}' "DUONG_DAN_FILE_NAY"
+```
+
+Phải in ra đủ 5 tên: `install.mjs`, `team.mjs`, `deepseek-mcp.mjs`, `SKILL.md`, `fast-scout.md`.
+
+## 3. Cài
+
+```
+node "$HOME/Tools/orchestrator-ai/install.mjs"
+```
+
+Báo lỗi thì dừng, đưa nguyên văn lỗi cho người dùng. Không sửa tay file cấu hình. Chạy lại nhiều lần không sao.
+
+## 4. Việc chỉ người dùng làm được
+
+1. Nếu muốn dùng DeepSeek: tạo API key ở https://platform.deepseek.com, rồi **tự chạy** lệnh này trong PowerShell và dán key khi được hỏi. Đừng gửi key vào chat.
+
+   ```powershell
+   $k = Read-Host "DeepSeek key" -AsSecureString; [IO.File]::WriteAllText("$HOME\.claude\.deepseek_key", [Net.NetworkCredential]::new("", $k).Password)
+   ```
+
+   Key được lưu dạng chữ thường trong hồ sơ người dùng Windows.
+2. Khởi động lại Claude, Codex và Antigravity, rồi mở chat mới.
+3. Trong Codex: Settings > Hooks > "Trust all" cho 4 hook của Ui_Nexus_Agent.
+
+## 5. Kiểm tra
+
+```
+node "$HOME/Tools/orchestrator-ai/install.mjs" --check
+```
+
+Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" là bình thường cho tới khi người dùng làm xong mục 4.
+
+## 6. Dùng hằng ngày
+
+1. Mở cùng thư mục dự án trong các app cần dùng. Bên Codex tạo chat tên `worker-codex <tên thư mục dự án>`, bên Antigravity tạo chat `worker-agy <tên thư mục dự án>`.
+2. Trong Claude Code, ở dự án đó, gõ "điểm danh" hoặc "team của tôi đâu" và tích chọn AI.
+3. Giao việc cho Claude như bình thường.
+
+Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì chỉ Claude làm. App nào không mở thì AI đó vắng và được bỏ qua.
+
+## Giới hạn cần biết
+
+- Các AI chỉ nói chuyện được với nhau trên cùng một máy.
+- DeepSeek bị chặn bằng code nếu dự án chưa chọn. Codex và Antigravity thì dựa vào việc Claude làm theo skill.
+- Tin nhắn giữa các chat không được xác thực. Đừng bật chế độ tự duyệt mọi quyền ở các chat worker.
+- Đừng chạy `git pull` trong `~/Tools/Ui_Nexus_Agent`: mã mới chưa được rà soát sẽ chạy ngay.
+
+## Gỡ
+
+```
+node "$HOME/Tools/orchestrator-ai/install.mjs" --uninstall
+```
+
+Lệnh này gỡ cả Ui_Nexus_Agent khỏi ba app. Thư mục `~/Tools`, key DeepSeek và `team.json` của các dự án được giữ lại, muốn xóa thì hỏi người dùng.
+
+---
+
+# Script (không sửa phần dưới)
