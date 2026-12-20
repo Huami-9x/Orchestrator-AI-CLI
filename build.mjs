@@ -1,6 +1,6 @@
 // Builds CAI-DAT-TEAM-AI.md = huong-dan.md + every file in src/.
 import fs from 'node:fs';
-const FILES = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md'];
+const FILES = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 export const build = () => read('huong-dan.md') + FILES.map(f => {
   const text = read(`src/${f}`);

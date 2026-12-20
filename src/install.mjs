@@ -13,10 +13,13 @@ const HOME = os.homedir(), CLAUDE = path.join(HOME, '.claude');
 const TOOLS = path.join(HOME, 'Tools', 'orchestrator-ai'), NEXUS = path.join(HOME, 'Tools', 'Ui_Nexus_Agent');
 const NEXUS_URL = 'https://github.com/khangvicky/Ui_Nexus_Agent.git';
 const NEXUS_COMMIT = 'd3a1178c5c5cc012be232653572d1d9b6c4ceff8'; // reviewed commit; never update without a new review
-const SCRIPTS = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md'];
+const SCRIPTS = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 const SERVER = path.join(TOOLS, 'deepseek-mcp.mjs').replace(/\\/g, '/');
 const CLAUDE_JSON = path.join(HOME, '.claude.json');
-const COPIES = [['SKILL.md', path.join(CLAUDE, 'skills', 'team-ai', 'SKILL.md')], ['fast-scout.md', path.join(CLAUDE, 'agents', 'fast-scout.md')]];
+const COPIES = [['SKILL.md', path.join(CLAUDE, 'skills', 'team-ai', 'SKILL.md')], ['fast-scout.md', path.join(CLAUDE, 'agents', 'fast-scout.md')],
+  // "làm tiếp" in Codex / Antigravity, when the app is on this PC
+  ...[[path.join(HOME, '.codex'), ['skills']], [path.join(HOME, '.gemini', 'antigravity'), ['..', 'config', 'skills']]]
+    .filter(([app]) => fs.existsSync(app)).map(([app, dir]) => ['lam-tiep.md', path.join(app, ...dir, 'lam-tiep', 'SKILL.md')])];
 
 const read = f => fs.readFileSync(f, 'utf8');
 const same = (a, b) => fs.existsSync(b) && read(a) === read(b);
@@ -88,7 +91,7 @@ function uninstall() {
     fs.rmSync(dest);
     if (fs.existsSync(`${dest}.bak-orchestrator-ai`)) fs.renameSync(`${dest}.bak-orchestrator-ai`, dest);
   }
-  try { fs.rmdirSync(path.dirname(COPIES[0][1])); } catch { /* absent or not empty */ }
+  for (const [, dest] of COPIES) if (dest.endsWith('SKILL.md')) try { fs.rmdirSync(path.dirname(dest)); } catch { /* absent or not empty */ }
   console.log(`✓ Removed. Left in place: ${path.dirname(TOOLS)}, ~/.claude/.deepseek_key and each project's .claude/team.json`);
 }
 

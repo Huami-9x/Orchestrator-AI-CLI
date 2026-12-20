@@ -3,9 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { getApiKey, readTeam } from './team.mjs';
+import { BASE_URL, getApiKey, readTeam } from './team.mjs';
 
-const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const MAX_FILE = 256 * 1024;
 const SECRET = /^(\.env.*|\.deepseek_key|\.npmrc|\.netrc|\.git-credentials|\.?credentials.*|auth\.json|secrets?\..*|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|pfx|p12|jks|keystore))$/i;
 

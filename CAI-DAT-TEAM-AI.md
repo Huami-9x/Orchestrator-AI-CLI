@@ -31,6 +31,7 @@ Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước k
 - Tải [Ui_Nexus_Agent](https://github.com/khangvicky/Ui_Nexus_Agent) vào `~/Tools/Ui_Nexus_Agent`, khóa ở commit `d3a1178`, rồi thêm MCP, hook và tiến trình chuyển tin vào Claude Code, Codex, Antigravity (app nào có trên máy).
 - Thêm MCP `deepseek_worker` vào `~/.claude.json`.
 - Thêm skill `team-ai` và subagent `fast-scout` vào `~/.claude`.
+- Thêm skill `lam-tiep` vào Codex và Antigravity, để chúng nhận bàn giao khi Claude hết hạn mức.
 
 Không sửa `~/.claude/CLAUDE.md`.
 
@@ -42,7 +43,7 @@ Thay `DUONG_DAN_FILE_NAY` bằng đường dẫn thật của file `.md` này, r
 node -e 'const fs=require(`fs`),p=require(`path`),d=p.join(require(`os`).homedir(),`Tools`,`orchestrator-ai`);fs.mkdirSync(d,{recursive:true});for(const m of fs.readFileSync(process.argv[1],`utf8`).replace(/\r\n/g,`\n`).matchAll(/^<!-- FILE: ([\w.-]+) -->\n~{6}\w*\n([\s\S]*?)^~{6}$/gm)){fs.writeFileSync(p.join(d,m[1]),m[2]);console.log(m[1])}' "DUONG_DAN_FILE_NAY"
 ```
 
-Phải in ra đủ 5 tên: `install.mjs`, `team.mjs`, `deepseek-mcp.mjs`, `SKILL.md`, `fast-scout.md`.
+Phải in ra đủ 6 tên: `install.mjs`, `team.mjs`, `deepseek-mcp.mjs`, `SKILL.md`, `fast-scout.md`, `lam-tiep.md`.
 
 ## 3. Cài
 
@@ -54,15 +55,35 @@ Báo lỗi thì dừng, đưa nguyên văn lỗi cho người dùng. Không sử
 
 ## 4. Việc chỉ người dùng làm được
 
-1. Nếu muốn dùng DeepSeek: tạo API key ở https://platform.deepseek.com, rồi **tự chạy** lệnh này trong PowerShell và dán key khi được hỏi. Đừng gửi key vào chat.
+1. Nhập key DeepSeek, nếu muốn dùng (xem ngay dưới).
+2. Khởi động lại Claude, Codex và Antigravity, rồi mở chat mới.
+3. Trong Codex: Settings > Hooks > "Trust all" cho 4 hook của Ui_Nexus_Agent.
+
+### Nhập key DeepSeek
+
+AI: đưa các bước này cho người dùng tự làm. Không xin key, không đọc file key, không chạy hộ lệnh ở bước 4.
+
+1. Đăng ký hoặc đăng nhập https://platform.deepseek.com. Tài khoản này tách riêng với app DeepSeek Harness.
+2. Nạp tiền ở https://platform.deepseek.com/top_up. DeepSeek tính theo lượng dùng, xem giá ở https://api-docs.deepseek.com/quick_start/pricing.
+3. Vào https://platform.deepseek.com/api_keys, tạo key mới và chép lại ngay.
+4. Mở PowerShell, chạy lệnh dưới, dán key (Ctrl+V hoặc chuột phải, màn hình chỉ hiện dấu `*`) rồi Enter. Đừng gửi key vào chat.
 
    ```powershell
    $k = Read-Host "DeepSeek key" -AsSecureString; [IO.File]::WriteAllText("$HOME\.claude\.deepseek_key", [Net.NetworkCredential]::new("", $k).Password)
    ```
 
-   Key được lưu dạng chữ thường trong hồ sơ người dùng Windows.
-2. Khởi động lại Claude, Codex và Antigravity, rồi mở chat mới.
-3. Trong Codex: Settings > Hooks > "Trust all" cho 4 hook của Ui_Nexus_Agent.
+5. Thử key. Lệnh này chỉ hỏi số dư, không tốn tiền và không in key ra:
+
+   ```powershell
+   node "$HOME/Tools/orchestrator-ai/team.mjs" key
+   ```
+
+   - `✓ ... còn 5.00 USD`: dùng được.
+   - `chưa có API key`: làm lại bước 4.
+   - `API key sai hoặc đã bị xóa`: tạo key mới rồi làm lại bước 4.
+   - `sắp hết hoặc hết tiền`: nạp thêm.
+
+Đổi key: làm lại bước 3–5. Thôi dùng: xóa file `~/.claude/.deepseek_key` và xóa key trên trang DeepSeek. Key được lưu dạng chữ thường trong hồ sơ người dùng Windows, ai dùng được tài khoản Windows này đều đọc được.
 
 ## 5. Kiểm tra
 
@@ -79,6 +100,13 @@ Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" l�
 3. Giao việc cho Claude như bình thường.
 
 Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì chỉ Claude làm. App nào không mở thì AI đó vắng và được bỏ qua.
+
+### Khi hết hạn mức
+
+- **Codex:** bảng điểm danh tự ghi "tạm vắng" kèm giờ có lại.
+- **Antigravity:** không có cách tự biết. Claude hẹn giờ 20 phút, không thấy trả lời thì hỏi bạn. Bạn cũng có thể nói thẳng "Antigravity hết hạn mức rồi".
+- **DeepSeek:** kiểm tra số dư mỗi lần điểm danh, dưới 0,5 USD (hoặc 3,5 CNY) thì ngừng giao việc.
+- **Claude:** ghi `HANDOFF.md` sau mỗi đợt việc. Claude hết hạn mức thì mở dự án trong Codex hoặc Antigravity, gõ "làm tiếp theo HANDOFF.md".
 
 ## Giới hạn cần biết
 
@@ -116,10 +144,13 @@ const HOME = os.homedir(), CLAUDE = path.join(HOME, '.claude');
 const TOOLS = path.join(HOME, 'Tools', 'orchestrator-ai'), NEXUS = path.join(HOME, 'Tools', 'Ui_Nexus_Agent');
 const NEXUS_URL = 'https://github.com/khangvicky/Ui_Nexus_Agent.git';
 const NEXUS_COMMIT = 'd3a1178c5c5cc012be232653572d1d9b6c4ceff8'; // reviewed commit; never update without a new review
-const SCRIPTS = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md'];
+const SCRIPTS = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 const SERVER = path.join(TOOLS, 'deepseek-mcp.mjs').replace(/\\/g, '/');
 const CLAUDE_JSON = path.join(HOME, '.claude.json');
-const COPIES = [['SKILL.md', path.join(CLAUDE, 'skills', 'team-ai', 'SKILL.md')], ['fast-scout.md', path.join(CLAUDE, 'agents', 'fast-scout.md')]];
+const COPIES = [['SKILL.md', path.join(CLAUDE, 'skills', 'team-ai', 'SKILL.md')], ['fast-scout.md', path.join(CLAUDE, 'agents', 'fast-scout.md')],
+  // "làm tiếp" in Codex / Antigravity, when the app is on this PC
+  ...[[path.join(HOME, '.codex'), ['skills']], [path.join(HOME, '.gemini', 'antigravity'), ['..', 'config', 'skills']]]
+    .filter(([app]) => fs.existsSync(app)).map(([app, dir]) => ['lam-tiep.md', path.join(app, ...dir, 'lam-tiep', 'SKILL.md')])];
 
 const read = f => fs.readFileSync(f, 'utf8');
 const same = (a, b) => fs.existsSync(b) && read(a) === read(b);
@@ -191,7 +222,7 @@ function uninstall() {
     fs.rmSync(dest);
     if (fs.existsSync(`${dest}.bak-orchestrator-ai`)) fs.renameSync(`${dest}.bak-orchestrator-ai`, dest);
   }
-  try { fs.rmdirSync(path.dirname(COPIES[0][1])); } catch { /* absent or not empty */ }
+  for (const [, dest] of COPIES) if (dest.endsWith('SKILL.md')) try { fs.rmdirSync(path.dirname(dest)); } catch { /* absent or not empty */ }
   console.log(`✓ Removed. Left in place: ${path.dirname(TOOLS)}, ~/.claude/.deepseek_key and each project's .claude/team.json`);
 }
 
@@ -209,14 +240,22 @@ try {
 // Per-project AI team: which AIs are present on this PC and which ones this project may use.
 //   node team.mjs status [projectDir]          JSON board
 //   node team.mjs set codex,agy [projectDir]   save the choice ("none" = Claude only)
+//   node team.mjs away agy [minutes]           out of quota: absent in every project (default 60)
+//   node team.mjs back agy                     present again
+//   node team.mjs key                          test the DeepSeek key and show the balance
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { zstdDecompressSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const AIS = ['codex', 'agy', 'deepseek', 'fast-scout'];
+export const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const HOME = os.homedir();
+const AWAY = path.join(HOME, 'Tools', 'orchestrator-ai', 'away.json');
+const MIN_BALANCE = { USD: 0.5, CNY: 3.5 }; // below this DeepSeek gets no more work
+const FULL = 95; // percent of a Codex limit that counts as used up
 const NEXUS = path.join(HOME, 'Tools', 'Ui_Nexus_Agent', 'scripts', 'nexus-core.mjs');
 const APPS = {
   codex: { name: 'Codex', exe: 'codex.exe', dir: path.join(HOME, '.codex') },
@@ -249,6 +288,47 @@ export function getApiKey() {
   try { return fs.readFileSync(path.join(HOME, '.claude', '.deepseek_key'), 'utf8').replace(/^\uFEFF/, '').trim(); } catch { return ''; }
 }
 
+const readAway = () => { try { return JSON.parse(fs.readFileSync(AWAY, 'utf8')); } catch { return {}; } };
+function setAway(ai, minutes) { // minutes 0 = back
+  if (!AIS.includes(ai) || !(minutes >= 0)) throw new Error(`Use: away <${AIS.join('|')}> [minutes]`);
+  const all = readAway();
+  if (minutes) all[ai] = Date.now() + minutes * 60e3; else delete all[ai];
+  fs.writeFileSync(AWAY, JSON.stringify(all));
+}
+
+export async function balance() {
+  const key = getApiKey();
+  if (!key) return { ok: false, note: 'chưa có API key' };
+  try {
+    const res = await fetch(`${BASE_URL}/user/balance`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+    if (res.status === 401) return { ok: false, note: 'API key sai hoặc đã bị xóa' };
+    if (!res.ok) return { ok: false, note: `không kiểm tra được số dư (HTTP ${res.status})` };
+    const b = await res.json(), infos = b.balance_infos || [];
+    const text = infos.map(i => `${i.total_balance} ${i.currency}`).join(', ') || '0';
+    const enough = b.is_available === true && infos.some(i => Number(i.total_balance) >= (MIN_BALANCE[i.currency] ?? Infinity));
+    return { ok: enough, note: enough ? `còn ${text}` : `sắp hết hoặc hết tiền (còn ${text}), nạp tại https://platform.deepseek.com/top_up` };
+  } catch { return { ok: false, note: 'không gọi được máy chủ DeepSeek' }; }
+}
+
+// Codex writes its plan limits into every session log. Returns when a used-up limit resets (ms), or 0.
+export function codexFullUntil(dir = path.join(HOME, '.codex', 'sessions')) {
+  let logs = [];
+  try { logs = fs.readdirSync(dir, { recursive: true }).filter(f => /\.jsonl(\.zst)?$/.test(f)).map(f => path.join(dir, f)).map(f => ({ f, at: fs.statSync(f).mtimeMs })); } catch { return 0; }
+  for (const { f } of logs.sort((a, b) => b.at - a.at).slice(0, 3)) {
+    try {
+      const raw = fs.readFileSync(f), text = (f.endsWith('.zst') ? zstdDecompressSync(raw) : raw).toString('utf8');
+      for (const line of text.split('\n').reverse()) {
+        if (!line.includes('"rate_limits"')) continue;
+        const r = JSON.parse(line).payload?.rate_limits;
+        if (!r || (r.limit_id && r.limit_id !== 'codex')) continue;
+        return Math.max(0, ...[r.primary, r.secondary].filter(w => w?.used_percent >= FULL && w.resets_at * 1000 > Date.now()).map(w => w.resets_at * 1000));
+      }
+    } catch { /* half-written log: try the next one */ }
+  }
+  return 0;
+}
+const when = ms => new Date(ms).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
 // "worker-codex <project folder>" wins over the shared "worker-codex", so two projects never mix.
 export function pickChat(chats, app, project, norm) {
   const open = chats.filter(c => c.app === app && !c.archived);
@@ -269,18 +349,20 @@ export async function status(dir) {
   const team = readTeam(dir), project = path.basename(dir), running = runningExes();
   const nexus = fs.existsSync(NEXUS) ? await import(pathToFileURL(NEXUS).href) : null;
   const chats = nexus ? await nexus.directory({ fresh: true }) : [];
-  const ais = {};
+  const ais = {}, away = readAway();
+  const fullUntil = id => Math.max(away[id] > Date.now() ? away[id] : 0, id === 'codex' ? codexFullUntil() : 0);
   for (const [id, a] of Object.entries(APPS)) {
     const chat = nexus && pickChat(chats, id, project, nexus.norm);
     const note = !fs.existsSync(a.dir) ? 'chưa cài trên máy'
       : !nexus ? 'chưa cài Ui_Nexus_Agent'
       : !running.has(a.exe) ? 'app chưa mở'
+      : fullUntil(id) ? `tạm vắng: hết hạn mức, có lại khoảng ${when(fullUntil(id))}`
       : !chat ? `chưa có chat "worker-${id} ${project}"`
       : chat.duplicates ? `có ${chat.duplicates + 1} chat trùng tên, hãy đổi tên thành "worker-${id} ${project}"` : 'có mặt';
     ais[id] = { name: a.name, present: note === 'có mặt', note, selected: team.ai.includes(id), ...(chat ? { chat: chat.title, to: chat.to } : {}) };
   }
-  const key = Boolean(getApiKey());
-  ais.deepseek = { name: 'DeepSeek', present: key, note: key ? 'có mặt (đã có key)' : 'chưa có API key', selected: team.ai.includes('deepseek') };
+  const money = fullUntil('deepseek') ? { ok: false, note: `tạm vắng tới khoảng ${when(fullUntil('deepseek'))}` } : await balance();
+  ais.deepseek = { name: 'DeepSeek', present: money.ok, note: money.ok ? `có mặt, ${money.note}` : money.note, selected: team.ai.includes('deepseek') };
   const scout = fs.existsSync(path.join(HOME, '.claude', 'agents', 'fast-scout.md'));
   ais['fast-scout'] = { name: 'fast-scout (Haiku)', present: scout, note: scout ? 'có mặt' : 'chưa cài', selected: team.ai.includes('fast-scout') };
   return { project: dir, chosen: team.chosen, ais };
@@ -289,9 +371,13 @@ export async function status(dir) {
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [cmd, a, b] = process.argv.slice(2);
-    if (cmd === 'set' && a) writeTeam(path.resolve(b || '.'), a);
-    else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | set <codex,agy,deepseek,fast-scout|none> [dir]');
-    console.log(JSON.stringify(await status(path.resolve((cmd === 'set' ? b : a) || '.')), null, 2));
+    if (cmd === 'key') { const r = await balance(); console.log(`${r.ok ? '✓' : '✗'} DeepSeek: ${r.note}`); process.exitCode = r.ok ? 0 : 1; }
+    else if (cmd === 'away' || cmd === 'back') { setAway(a, cmd === 'back' ? 0 : Number(b || 60)); console.log(`${a}: ${cmd}`); }
+    else {
+      if (cmd === 'set' && a) writeTeam(path.resolve(b || '.'), a);
+      else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | set <codex,agy,deepseek,fast-scout|none> [dir] | away <ai> [minutes] | back <ai> | key');
+      console.log(JSON.stringify(await status(path.resolve((cmd === 'set' ? b : a) || '.')), null, 2));
+    }
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
 ~~~~~~
@@ -303,9 +389,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { getApiKey, readTeam } from './team.mjs';
+import { BASE_URL, getApiKey, readTeam } from './team.mjs';
 
-const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const MAX_FILE = 256 * 1024;
 const SECRET = /^(\.env.*|\.deepseek_key|\.npmrc|\.netrc|\.git-credentials|\.?credentials.*|auth\.json|secrets?\..*|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|pfx|p12|jks|keystore))$/i;
 
@@ -433,6 +518,13 @@ Chỉ người dùng được đổi team. Không tự thêm AI vào `team.json`
 - Không gửi việc vào chat nào khác ngoài `to` mà `status` trả về.
 - Việc nhỏ (1–2 bước) thì Claude tự làm.
 
+### Hết hạn mức
+
+- `status` tự nhận ra Codex hết hạn mức (đọc nhật ký Codex) và DeepSeek sắp hết tiền. Antigravity không có nguồn để đọc.
+- Một AI báo lỗi hết hạn mức (rate limit, quota, usage limit), hoặc người dùng nói vậy: chạy `node "$HOME/Tools/orchestrator-ai/team.mjs" away agy 60` (số phút tới lúc có lại, không rõ thì 60). AI đó vắng ở mọi dự án cho tới lúc đó. Có lại sớm hơn: `team.mjs back agy`.
+- DeepSeek trả lỗi HTTP 402: hết tiền, báo người dùng nạp thêm và không giao nữa.
+- Chuyển việc của AI hết hạn mức: gửi nó "HỦY T01, không làm nữa" trước, vì tin cũ vẫn nằm chờ và nó có thể làm khi có lại hạn mức. Xem diff phần đã làm dở, rồi mới giao cho AI khác hoặc tự làm. Báo người dùng một dòng.
+
 ## 3. Giao việc
 
 | AI | Cách gọi | Hợp với |
@@ -458,7 +550,9 @@ Nội dung giao cho Codex / Antigravity:
    Lỗi quá 2 lần hoặc thực tế khác mô tả: dừng, nexus_reply "STATUS: BLOCKED | T01" kèm nguyên nhân và file:dòng.
 ```
 
-Gửi xong thì báo người dùng đã giao gì cho ai rồi kết thúc lượt. Hook sẽ đánh thức chat khi có trả lời, không lặp `nexus_inbox` để chờ.
+Gửi xong thì chạy nền một lệnh hẹn giờ cho cả đợt (`sleep 1200`, `run_in_background: true`), báo người dùng đã giao gì cho ai rồi kết thúc lượt. Hook sẽ đánh thức chat khi có trả lời, không lặp `nexus_inbox` để chờ.
+
+AI hết hạn mức thường im lặng chứ không báo được. Hẹn giờ xong mà chưa có trả lời: chạy `status`, xem `git status --short`. File vẫn đang đổi thì hẹn thêm một lần. Nếu không, hỏi người dùng app đó đang báo gì; `status` đã ghi hết hạn mức thì chuyển việc luôn.
 
 ## 4. Nhận kết quả
 
@@ -468,7 +562,10 @@ Gửi xong thì báo người dùng đã giao gì cho ai rồi kết thúc lư�
 
 ## 5. Nghỉ và làm tiếp
 
-- "kết thúc", "kết thúc phiên": nếu dự án đang có `TASKS.md`, ghi `HANDOFF.md` (dưới 80 dòng): tiến độ, bước tiếp theo, quyết định đã chốt và hướng đã loại, kết quả kiểm tra gần nhất.
+- `HANDOFF.md` (dưới 80 dòng): tiến độ, bước tiếp theo, việc nào đang giao cho ai, quyết định đã chốt và hướng đã loại, kết quả kiểm tra gần nhất.
+- Khi dự án đang có `TASKS.md`, cập nhật `HANDOFF.md` sau mỗi đợt giao và mỗi việc xong, để có bị ngắt đột ngột cũng không mất mạch.
+- Hạn mức của Claude: nếu có công cụ `get_usage` (app Claude desktop), gọi trước mỗi đợt giao. Khung 5 giờ từ 90% hoặc khung tuần từ 97% trở lên: ghi `HANDOFF.md` ngay, không mở việc mới, báo người dùng giờ có lại và rằng họ có thể mở dự án trong Codex hoặc Antigravity rồi gõ "làm tiếp theo HANDOFF.md".
+- "kết thúc", "kết thúc phiên": ghi `HANDOFF.md` nếu có `TASKS.md`.
 - "làm tiếp": đọc `HANDOFF.md`, `TASKS.md`, `git status --short`, rồi làm việc còn dở.
 ~~~~~~
 
@@ -487,4 +584,23 @@ You are a read-only scout. Find what the parent agent asks for and report back b
 - For logs: the exact error lines with file:line, and the likely root cause.
 - Skip node_modules, target, dist, .git, lockfiles and minified files. Never open .env, key or credential files.
 - Report in under 40 lines. Never paste whole files.
+~~~~~~
+
+<!-- FILE: lam-tiep.md -->
+~~~~~~markdown
+---
+name: lam-tiep
+description: Nhận bàn giao từ Claude và làm tiếp việc dang dở. Dùng khi người dùng nói "làm tiếp", "tiếp tục việc của Claude" trong dự án có file HANDOFF.md.
+---
+
+# Làm tiếp việc của Claude
+
+Claude (điều phối viên) tạm nghỉ vì hết hạn mức hoặc hết phiên. Bạn làm tiếp trong dự án đang mở.
+
+1. Đọc `HANDOFF.md`, `TASKS.md` và chạy `git status --short`. Không quét lại cả dự án. Không có `HANDOFF.md` thì hỏi người dùng muốn làm tiếp việc gì.
+2. Nói một dòng bạn sẽ làm việc nào, rồi làm từ việc `[/]` đang dở hoặc `[ ]` kế tiếp.
+   - Việc `[/]` đang giao cho AI khác: hỏi người dùng trước, AI đó có thể vẫn đang sửa file.
+3. Giữ phạm vi `Files:` và chạy lệnh `Done:` của từng việc. Đạt mới đánh `[x]`.
+4. Không giao việc cho AI khác và không sửa `.claude/team.json`. Các quy tắc và quyền sẵn có của bạn vẫn áp dụng.
+5. Khi dừng, cập nhật `TASKS.md` và `HANDOFF.md` (dưới 80 dòng) để Claude nhận lại.
 ~~~~~~

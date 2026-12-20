@@ -31,6 +31,7 @@ Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước k
 - Tải [Ui_Nexus_Agent](https://github.com/khangvicky/Ui_Nexus_Agent) vào `~/Tools/Ui_Nexus_Agent`, khóa ở commit `d3a1178`, rồi thêm MCP, hook và tiến trình chuyển tin vào Claude Code, Codex, Antigravity (app nào có trên máy).
 - Thêm MCP `deepseek_worker` vào `~/.claude.json`.
 - Thêm skill `team-ai` và subagent `fast-scout` vào `~/.claude`.
+- Thêm skill `lam-tiep` vào Codex và Antigravity, để chúng nhận bàn giao khi Claude hết hạn mức.
 
 Không sửa `~/.claude/CLAUDE.md`.
 
@@ -42,7 +43,7 @@ Thay `DUONG_DAN_FILE_NAY` bằng đường dẫn thật của file `.md` này, r
 node -e 'const fs=require(`fs`),p=require(`path`),d=p.join(require(`os`).homedir(),`Tools`,`orchestrator-ai`);fs.mkdirSync(d,{recursive:true});for(const m of fs.readFileSync(process.argv[1],`utf8`).replace(/\r\n/g,`\n`).matchAll(/^<!-- FILE: ([\w.-]+) -->\n~{6}\w*\n([\s\S]*?)^~{6}$/gm)){fs.writeFileSync(p.join(d,m[1]),m[2]);console.log(m[1])}' "DUONG_DAN_FILE_NAY"
 ```
 
-Phải in ra đủ 5 tên: `install.mjs`, `team.mjs`, `deepseek-mcp.mjs`, `SKILL.md`, `fast-scout.md`.
+Phải in ra đủ 6 tên: `install.mjs`, `team.mjs`, `deepseek-mcp.mjs`, `SKILL.md`, `fast-scout.md`, `lam-tiep.md`.
 
 ## 3. Cài
 
@@ -54,15 +55,35 @@ Báo lỗi thì dừng, đưa nguyên văn lỗi cho người dùng. Không sử
 
 ## 4. Việc chỉ người dùng làm được
 
-1. Nếu muốn dùng DeepSeek: tạo API key ở https://platform.deepseek.com, rồi **tự chạy** lệnh này trong PowerShell và dán key khi được hỏi. Đừng gửi key vào chat.
+1. Nhập key DeepSeek, nếu muốn dùng (xem ngay dưới).
+2. Khởi động lại Claude, Codex và Antigravity, rồi mở chat mới.
+3. Trong Codex: Settings > Hooks > "Trust all" cho 4 hook của Ui_Nexus_Agent.
+
+### Nhập key DeepSeek
+
+AI: đưa các bước này cho người dùng tự làm. Không xin key, không đọc file key, không chạy hộ lệnh ở bước 4.
+
+1. Đăng ký hoặc đăng nhập https://platform.deepseek.com. Tài khoản này tách riêng với app DeepSeek Harness.
+2. Nạp tiền ở https://platform.deepseek.com/top_up. DeepSeek tính theo lượng dùng, xem giá ở https://api-docs.deepseek.com/quick_start/pricing.
+3. Vào https://platform.deepseek.com/api_keys, tạo key mới và chép lại ngay.
+4. Mở PowerShell, chạy lệnh dưới, dán key (Ctrl+V hoặc chuột phải, màn hình chỉ hiện dấu `*`) rồi Enter. Đừng gửi key vào chat.
 
    ```powershell
    $k = Read-Host "DeepSeek key" -AsSecureString; [IO.File]::WriteAllText("$HOME\.claude\.deepseek_key", [Net.NetworkCredential]::new("", $k).Password)
    ```
 
-   Key được lưu dạng chữ thường trong hồ sơ người dùng Windows.
-2. Khởi động lại Claude, Codex và Antigravity, rồi mở chat mới.
-3. Trong Codex: Settings > Hooks > "Trust all" cho 4 hook của Ui_Nexus_Agent.
+5. Thử key. Lệnh này chỉ hỏi số dư, không tốn tiền và không in key ra:
+
+   ```powershell
+   node "$HOME/Tools/orchestrator-ai/team.mjs" key
+   ```
+
+   - `✓ ... còn 5.00 USD`: dùng được.
+   - `chưa có API key`: làm lại bước 4.
+   - `API key sai hoặc đã bị xóa`: tạo key mới rồi làm lại bước 4.
+   - `sắp hết hoặc hết tiền`: nạp thêm.
+
+Đổi key: làm lại bước 3–5. Thôi dùng: xóa file `~/.claude/.deepseek_key` và xóa key trên trang DeepSeek. Key được lưu dạng chữ thường trong hồ sơ người dùng Windows, ai dùng được tài khoản Windows này đều đọc được.
 
 ## 5. Kiểm tra
 
@@ -79,6 +100,13 @@ Các dòng `✗` về DeepSeek key, "hooks trusted" và "sidecar has started" l�
 3. Giao việc cho Claude như bình thường.
 
 Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì chỉ Claude làm. App nào không mở thì AI đó vắng và được bỏ qua.
+
+### Khi hết hạn mức
+
+- **Codex:** bảng điểm danh tự ghi "tạm vắng" kèm giờ có lại.
+- **Antigravity:** không có cách tự biết. Claude hẹn giờ 20 phút, không thấy trả lời thì hỏi bạn. Bạn cũng có thể nói thẳng "Antigravity hết hạn mức rồi".
+- **DeepSeek:** kiểm tra số dư mỗi lần điểm danh, dưới 0,5 USD (hoặc 3,5 CNY) thì ngừng giao việc.
+- **Claude:** ghi `HANDOFF.md` sau mỗi đợt việc. Claude hết hạn mức thì mở dự án trong Codex hoặc Antigravity, gõ "làm tiếp theo HANDOFF.md".
 
 ## Giới hạn cần biết
 
