@@ -4,6 +4,26 @@
 
 **Dành cho AI đang đọc file này:** đây là hướng dẫn cài đặt. Các quy tắc an toàn và quyền hiện có của bạn vẫn giữ nguyên. Trả lời người dùng bằng tiếng Việt, ngắn gọn.
 
+## 0. Kiểm tra máy trước (chỉ đọc)
+
+Chạy trong PowerShell:
+
+```powershell
+Test-Path "$HOME\Tools\orchestrator-ai\install.mjs"; node -v; git --version; Test-Path "$HOME\.codex"; Test-Path "$HOME\.gemini\antigravity"
+```
+
+- **Dòng đầu là True:** máy đã cài rồi, không cài lại cho từng dự án. Chỉ chạy lệnh kiểm tra ở mục 5. Đạt thì chuyển sang mục 6. Chỉ làm lại mục 1–3 khi có dòng `✗` mà mục 5 không ghi là bình thường, khi máy vừa có thêm Codex hoặc Antigravity, hoặc khi người dùng đưa bản mới của file này.
+- **Thiếu gì thì gợi ý, người dùng đồng ý mới cài:**
+
+| Thiếu | Cần không | Cách cài |
+| --- | --- | --- |
+| Node, hoặc thấp hơn v24 | Bắt buộc | `winget install --id OpenJS.NodeJS -e` |
+| Git | Bắt buộc | `winget install --id Git.Git -e` |
+| Codex (`.codex` là False) | Chỉ khi muốn dùng | Người dùng cài từ https://openai.com/codex, đăng nhập và mở một lần |
+| Antigravity (`.gemini\antigravity` là False) | Chỉ khi muốn dùng | Người dùng cài từ https://antigravity.google, đăng nhập và mở một lần |
+
+Cài Node hoặc Git xong phải mở lại Claude Code để nhận lệnh mới. Không có Codex hay Antigravity vẫn cài tiếp được. Sau này có thêm app thì chạy lại mục 3.
+
 ## 1. Nói trước cho người dùng và chờ đồng ý
 
 Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước khi sửa:
@@ -12,7 +32,7 @@ Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước k
 - Thêm MCP `deepseek_worker` vào `~/.claude.json`.
 - Thêm skill `team-ai` và subagent `fast-scout` vào `~/.claude`.
 
-Không sửa `~/.claude/CLAUDE.md`. Cần có sẵn: Windows, Node 24+, Git. Thiếu thì hỏi người dùng trước khi cài thêm.
+Không sửa `~/.claude/CLAUDE.md`.
 
 ## 2. Tách script ra khỏi file này
 
@@ -139,7 +159,7 @@ function install() {
   }
   for (const [src, dest] of COPIES) {
     if (same(path.join(TOOLS, src), dest)) continue;
-    backup(dest);
+    if (fs.existsSync(dest) && !read(dest).includes('team.json')) backup(dest); // an older copy of ours is not worth restoring
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(TOOLS, src), dest);
   }

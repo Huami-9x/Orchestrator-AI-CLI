@@ -56,7 +56,7 @@ function install() {
   }
   for (const [src, dest] of COPIES) {
     if (same(path.join(TOOLS, src), dest)) continue;
-    backup(dest);
+    if (fs.existsSync(dest) && !read(dest).includes('team.json')) backup(dest); // an older copy of ours is not worth restoring
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(TOOLS, src), dest);
   }

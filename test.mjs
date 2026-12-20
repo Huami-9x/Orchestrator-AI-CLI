@@ -53,6 +53,9 @@ test('install keeps settings, can run twice; uninstall restores', () => {
   assert.deepEqual(check.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('✗')),
     ['✗ DeepSeek key saved (only the user can do this)', '✗ hooks trusted in Codex', '✗ sidecar has started inside Antigravity'], check);
 
+  fs.appendFileSync(p('.claude', 'skills', 'team-ai', 'SKILL.md'), 'older version\n'); // upgrade over our own file
+  assert.equal(node(path.join(tools, 'install.mjs')).status, 0);
+
   const u = node(path.join(tools, 'install.mjs'), '--uninstall');
   assert.equal(u.status, 0, u.stdout + u.stderr);
   assert.deepEqual(json(p('.claude.json')), { keep: 1, mcpServers: { mine: { command: 'x' } } });
