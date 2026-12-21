@@ -1,6 +1,8 @@
 # Orchestrator AI
 
-Một AI (Claude Code, Codex hoặc Antigravity) điều phối các AI còn lại và DeepSeek. Cài một lần cho cả máy, mỗi dự án tự chọn AI bằng câu "ae ơi", "điểm danh" hoặc "team của tôi đâu".
+Một AI (Claude Code, Codex hoặc Antigravity) điều phối các AI còn lại và DeepSeek. Bạn chat trong app của AI điều phối; các AI thợ chạy ngầm bằng CLI chính chủ của chúng. Cài một lần cho cả máy, mỗi dự án gọi team bằng "ae ơi", "anh em ơi" hoặc "điểm danh" (đổi được), rồi tích chọn AI, model và mức suy nghĩ ngay trong chat. Team được nhớ theo dự án.
+
+Bản cũ, các AI chat với nhau qua Ui_Nexus: [Huami-9x/Orchestrator-AI](https://github.com/Huami-9x/Orchestrator-AI).
 
 **Cài trên máy mới:** chọn AI điều phối, đưa file tương ứng cho AI đó và gõ "cài theo file này". Mỗi file chứa đủ mọi script, không cần tải repo này. Cài 2–3 file trên một máy được.
 

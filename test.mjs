@@ -9,12 +9,33 @@ import { zstdCompressSync } from 'node:zlib';
 import { after, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { build, FILES, LEADS } from './build.mjs';
-import { chatDir, codexFullUntil, pickChat } from './src/team.mjs';
+import { codexFullUntil } from './src/team.mjs';
 
 const md = path.resolve(import.meta.dirname, LEADS.claude.file);
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch test-')));
 after(() => fs.rmSync(home, { recursive: true, force: true }));
-const env = { ...process.env, USERPROFILE: home, HOME: home, LOCALAPPDATA: path.join(home, 'L'), APPDATA: path.join(home, 'R') };
+// Stand-ins for the three official CLIs: they answer the probes and run a job from the prompt.
+// A prompt containing HET_LUOT fails like a used-up quota; the answer echoes the CLI arguments.
+const fake = ai => `const a = process.argv.slice(2), has = x => a.includes(x), say = o => console.log(JSON.stringify(o));
+let input = ''; process.stdin.on('data', d => input += d).on('end', () => {
+  const prompt = ${JSON.stringify(ai)} === 'agy' ? a[a.indexOf('-p') + 1] : input, ma = (prompt.match(/việc (T\\d+)/) || [])[1];
+  const done = 'STATUS: DONE | ' + ma + ' args=' + a.filter(x => x !== prompt).join(' ');
+  if (prompt.includes('HET_LUOT')) { console.error('Error: usage limit reached, try again later'); process.exit(1); }
+  if (${JSON.stringify(ai)} === 'claude') {
+    if (has('--input-format')) for (const l of input.trim().split('\\n')) { const r = JSON.parse(l).request_id;
+      say({ type: 'control_response', response: { request_id: r, response: r === 'i' ? { account: { email: 'x@y' }, models: [{ value: 'default', displayName: 'Default', description: 'Opus 5.5 · best', supportedEffortLevels: ['low', 'high'] }, { value: 'haiku', displayName: 'Haiku', description: 'fast', supportedEffortLevels: [] }] }
+        : { rate_limits: { five_hour: { utilization: 4, utilization_precise: 4.4 }, seven_day: { utilization: 93 } } } } }); }
+    else { say({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'node --test' } }] } }); say({ type: 'result', result: done }); }
+  } else if (${JSON.stringify(ai)} === 'codex') {
+    if (has('login')) console.log('Logged in using ChatGPT');
+    else { require('fs').writeFileSync(a[a.indexOf('-o') + 1], done); say({ type: 'item.completed', item: { type: 'command_execution', command: 'node --test', aggregated_output: 'pass 6' } }); }
+  } else if (has('usage')) console.log('Gemini Models\\tWeekly Limit Remaining\\t8%\\t2026\\nGemini Models\\tFive Hour Limit Remaining\\t93%\\t2026');
+  else if (has('models')) console.log('Fetching...\\ngemini-4-neon-high\\tGemini Neon (High)\\ngemini-4-neon-low\\tGemini Neon (Low)\\ngemini-pro-orchestrator\\tOrchestrator (Carbon)');
+  else say({ event: 'result', result: { status: 'SUCCESS', response: done } });
+});
+`;
+const env = { ...process.env, USERPROFILE: home, HOME: home, LOCALAPPDATA: path.join(home, 'L'), APPDATA: path.join(home, 'R'), ORCH_NO_BROWSER: '1' };
+for (const ai of ['claude', 'codex', 'agy']) { const f = path.join(home, `fake-${ai}.cjs`); fs.writeFileSync(f, fake(ai)); env[`ORCH_${ai.toUpperCase()}`] = f; }
 delete env.DEEPSEEK_API_KEY; delete env.CLAUDE_PROJECT_DIR;
 const tools = path.join(home, 'Tools', 'orchestrator-ai');
 const p = (...x) => path.join(home, ...x);
@@ -46,9 +67,8 @@ test('install keeps settings, can run twice; uninstall restores', () => {
   write(p('.claude', 'agents', 'fast-scout.md'), 'old scout\n');
   for (let i = 0; i < 2; i++) { const r = node(path.join(tools, 'install.mjs')); assert.equal(r.status, 0, r.stdout + r.stderr); }
 
-  assert.deepEqual(json(p('.claude', 'settings.json')).enabledPlugins, settings.enabledPlugins);
-  assert.equal(json(p('.claude', 'settings.json')).hooks.Stop.length, 1);
-  assert.deepEqual(Object.keys(json(p('.claude.json')).mcpServers).sort(), ['deepseek_worker', 'mine', 'ui_nexus_agent']);
+  assert.deepEqual(json(p('.claude', 'settings.json')), settings);
+  assert.deepEqual(Object.keys(json(p('.claude.json')).mcpServers).sort(), ['deepseek_worker', 'mine', 'team_workers']);
   assert.ok(json(p('.gemini', 'config', 'mcp_config.json')).mcpServers.blender);
   assert.equal(fs.readFileSync(p('.claude', 'CLAUDE.md'), 'utf8'), 'my rules\n');
   const resume = [p('.codex', 'skills', 'lam-tiep'), p('.gemini', 'config', 'skills', 'lam-tiep')];
@@ -56,7 +76,7 @@ test('install keeps settings, can run twice; uninstall restores', () => {
   assert.ok(fs.readFileSync(p('.codex', 'AGENTS.md'), 'utf8').includes('skills/lam-tiep/SKILL.md'));
   const check = node(path.join(tools, 'install.mjs'), '--check').stdout;
   assert.deepEqual(check.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('✗')),
-    ['✗ DeepSeek key saved (only the user can do this)', '✗ hooks trusted in Codex', '✗ sidecar has started inside Antigravity'], check);
+    ['✗ DeepSeek key saved (only the user can do this)'], check);
 
   fs.appendFileSync(p('.claude', 'skills', 'team-ai', 'SKILL.md'), 'older version\n'); // upgrade over our own file
   assert.equal(node(path.join(tools, 'install.mjs')).status, 0);
@@ -64,10 +84,10 @@ test('install keeps settings, can run twice; uninstall restores', () => {
   const u = node(path.join(tools, 'install.mjs'), '--uninstall');
   assert.equal(u.status, 0, u.stdout + u.stderr);
   assert.deepEqual(json(p('.claude.json')), { keep: 1, mcpServers: { mine: { command: 'x' } } });
-  assert.deepEqual({ ...json(p('.claude', 'settings.json')), hooks: undefined }, { ...settings, hooks: undefined });
+  assert.deepEqual(json(p('.claude', 'settings.json')), settings);
   assert.equal(fs.readFileSync(p('.claude', 'agents', 'fast-scout.md'), 'utf8'), 'old scout\n');
   for (const d of [p('.claude', 'skills', 'team-ai'), ...resume]) assert.ok(!fs.existsSync(d), d);
-  assert.ok(!fs.readFileSync(p('.codex', 'config.toml'), 'utf8').includes('ui_nexus_agent'));
+  assert.equal(fs.readFileSync(p('.codex', 'config.toml'), 'utf8'), 'model = "m"\n');
 });
 
 test('team choice', () => {
@@ -109,12 +129,15 @@ test('Codex and Antigravity can lead too, next to Claude', () => {
   assert.ok(json(p('.gemini', 'config', 'mcp_config.json')).mcpServers.deepseek_worker);
   const check = node(path.join(tools, 'install.mjs'), '--check').stdout;
   assert.match(check, /✓ leads installed: claude, codex, agy/);
-  for (const w of ['~/.claude.json', '~/.codex/config.toml', '~/.gemini/config/mcp_config.json']) assert.ok(check.includes(`✓ DeepSeek MCP registered in ${w}`), check);
+  for (const w of ['~/.claude.json', '~/.codex/config.toml', '~/.gemini/config/mcp_config.json']) assert.ok(check.includes(`✓ MCP registered in ${w}`), check);
+  assert.equal(toml.split('[mcp_servers.team_workers]').length, 2, toml);
+  assert.ok(json(p('.gemini', 'config', 'mcp_config.json')).mcpServers.team_workers);
   assert.equal(node(path.join(tools, 'install.mjs'), '--lead', 'gpt').status, 1);
 
   inst('--uninstall');
   assert.ok(!fs.readFileSync(p('.codex', 'config.toml'), 'utf8').includes('deepseek_worker'));
   assert.ok(!json(p('.gemini', 'config', 'mcp_config.json')).mcpServers.deepseek_worker);
+  assert.ok(!json(p('.gemini', 'config', 'mcp_config.json')).mcpServers.team_workers);
   assert.ok(!json(p('.claude.json')).mcpServers.deepseek_worker);
   assert.equal(fs.readFileSync(p('.codex', 'AGENTS.md'), 'utf8'), 'codex rules\n');
   for (const d of leads) assert.ok(!fs.existsSync(d), d);
@@ -153,52 +176,6 @@ test('DeepSeek balance and away mark', async () => {
   } finally { api.close(); }
 });
 
-test('team chat: any case after team-, own folder only, project name first, duplicates reported', () => {
-  // same as Ui_Nexus_Agent's norm()
-  const norm = s => String(s ?? '').replace(/[đĐ]/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const c = (app, id, title, cwd = '', archived) => ({ app, id, title, cwd, archived }), dirOf = x => x.cwd;
-  const pick = (chats, app, dir = 'C:/p/shop') => pickChat(chats, app, dir, norm, dirOf);
-  const chats = [c('codex', '1', 'team-codex'), c('codex', '2', 'team-codex shop'), c('codex', '3', 'team-codex blog'), c('agy', '4', 'team-agy'), c('agy', '5', 'team-agy'), c('agy', '6', 'team-agy x', '', true)];
-  assert.equal(pick(chats, 'codex').to, 'codex:2');
-  assert.equal(pick(chats, 'codex', 'C:/p/new').to, 'codex:1');
-  assert.equal(pick(chats, 'agy', 'C:/p/x').duplicates, 1);
-  assert.equal(pick([c('codex', '3', 'team-codex blog')], 'codex').to, 'codex:3', 'any name after team-<ai> is fine');
-  assert.equal(pick([c('codex', '3', 'team-codex blog'), c('codex', '7', 'team-codex sale')], 'codex').duplicates, 1);
-  for (const t of ['Team-agy', 'tEam-agy test', 'TEAM-AGY: giao diện']) assert.equal(pick([c('agy', '9', t)], 'agy')?.to, 'agy:9', t);
-  for (const t of ['team-agyx', 'my team-agy', 'team-codex']) assert.equal(pick([c('agy', '9', t)], 'agy'), null, t);
-  assert.equal(pick([c('agy', '9', 'Team-agy', 'C:\\Other')], 'agy'), null, 'a chat of another folder is never used');
-  assert.equal(pick([c('agy', '8', 'Team-agy', 'C:\\Other'), c('agy', '9', 'team-agy anything', 'c:\\P\\Shop')], 'agy').to, 'agy:9');
-});
-
-test('Ui_Nexus patch: Claude chats from ~/.claude/sessions, merged with the old records', () => {
-  write(p('L', 'Claude-Data', 'u', 'claude-code-sessions', 'a', 'b', 'local_1.json'), JSON.stringify({ sessionId: 'local_1', title: 'old name', cliSessionId: 'cli-old', lastActivityAt: 1, cwd: 'C:\\one' }));
-  write(p('.claude', 'sessions', '11.json'), JSON.stringify({ hostSessionId: 'local_1', sessionId: 'cli-new', name: 'team-claude', updatedAt: 5, cwd: 'C:\\one' }));
-  write(p('.claude', 'sessions', '12.json'), JSON.stringify({ hostSessionId: 'local_2', sessionId: 'cli-2', name: 'Team-claude x', updatedAt: 3, cwd: 'C:\\two' }));
-  write(p('.claude', 'sessions', '12.abc.key'), 'not json');
-  const code = `import('${pathToFileURL(path.resolve('src/nexus-core.mjs')).href}').then(async m => console.log(JSON.stringify((await m.directory({ fresh: true })).filter(e => e.app === 'claude'))))`;
-  const r = spawnSync(process.execPath, ['-e', code], { env: { ...env, NEXUS_DATA_DIR: p('nexus-data') }, encoding: 'utf8' });
-  const list = JSON.parse(r.stdout || '[]').sort((x, y) => x.id.localeCompare(y.id));
-  assert.deepEqual(list.map(e => [e.id, e.title, e.cwd, e.cli.sort().join()]), [['local_1', 'team-claude', 'C:\\one', 'cli-new,cli-old'], ['local_2', 'Team-claude x', 'C:\\two', 'cli-2']], r.stderr);
-});
-
-test('Ui_Nexus patch: a Codex chat is known from the thread id in _meta, not its title', () => {
-  const tid = '01a293dd-6d85-7eb2-822f-dc6b1685f31e';
-  const call = meta => JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'nexus_inbox', arguments: {}, ...(meta && { _meta: meta }) } }) + '\n';
-  const run = input => JSON.parse(spawnSync(process.execPath, [path.resolve('src/nexus-mcp.mjs')], { input, env: { ...env, NEXUS_APP: 'codex', NEXUS_DATA_DIR: p('nexus-data') }, encoding: 'utf8' }).stdout).result;
-  assert.ok(run(call()).isError, 'no title, no thread id: unknown sender');
-  for (const meta of [{ threadId: tid }, { 'x-codex-turn-metadata': { thread_id: tid } }]) assert.ok(!run(call(meta)).isError, JSON.stringify(meta));
-  assert.ok(run(call({ threadId: 'not-a-thread' })).isError);
-});
-
-test('chat folder: Codex log and Antigravity index', () => {
-  write(p('.codex', 'sessions', '2026', '12', 'rollout-x-abc.jsonl'), JSON.stringify({ type: 'session_meta', payload: { cwd: 'C:\\Claude\\shop' } }) + '\n');
-  assert.equal(chatDir({ app: 'codex', id: 'abc' }, home), 'C:\\Claude\\shop');
-  assert.equal(chatDir({ app: 'codex', id: 'none' }, home), '');
-  write(p('.gemini', 'antigravity', 'agyhub_summaries_proto.pb'), '\x12$id-1\x08Team-agy\x22!file:///c:/Claude/D%E1%BB%B1%20%C3%A1n\x01');
-  assert.equal(chatDir({ app: 'agy', id: 'id-1' }, home).toLowerCase(), 'c:\\claude\\dự án');
-  assert.equal(chatDir({ app: 'claude', id: 'x', cwd: 'C:\\a' }, home), 'C:\\a');
-});
-
 test('DeepSeek: team gate, file limits, writes only complete answers', async () => {
   const dir = p('shop'), outside = p('outside.txt');
   write(path.join(dir, 'a.js'), 'let a'); write(path.join(dir, '.env'), 'S=1'); write(outside, 'x');
@@ -235,4 +212,128 @@ test('DeepSeek: team gate, file limits, writes only complete answers', async () 
     assert.ok((await call('deepseek_code', { output_file: 'a.js', overwrite: true })).error);
     assert.equal(fs.readFileSync(path.join(dir, 'a.js'), 'utf8'), 'let a');
   } finally { api.close(); }
+});
+
+test('each CLI is probed for login, quota and models', () => {
+  const st = node(path.join(tools, 'team.mjs'), 'status', p('probe'));
+  assert.equal(st.status, 0, st.stderr);
+  const s = JSON.parse(st.stdout);
+  assert.equal(s.ais.claude.note, 'có mặt');
+  assert.equal(s.ais.claude.quota, '5 giờ còn 96%, tuần còn 7%');
+  assert.equal(s.ais.agy.quota, 'Gemini tuần còn 8%, Gemini 5 giờ còn 93%');
+  assert.equal(s.ais.codex.note, 'có mặt');
+  const code = `import('${pathToFileURL(path.join(tools, 'team.mjs')).href}').then(async m => console.log(JSON.stringify(await m.probe('agy'))))`;
+  const agy = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', code], { env, encoding: 'utf8' }).stdout);
+  assert.deepEqual(agy.models.map(m => [m.id, m.efforts.join()]), [['default', 'low,medium,high,xhigh'], ['gemini-4-neon', 'low,high'], ['gemini-pro-orchestrator', '']]);
+  const noAgy = spawnSync(process.execPath, [path.join(tools, 'team.mjs'), 'status', p('probe')], { env: { ...env, ORCH_AGY: p('missing.cjs') }, encoding: 'utf8' });
+  assert.equal(JSON.parse(noAgy.stdout).ais.agy.note, 'chưa đăng nhập', 'a CLI that fails its usage call is not logged in');
+});
+
+test('workers: gate, job runs in the background, quota error, numbering, model from team.json, cancel', async () => {
+  const dir = p('jobs project'); fs.mkdirSync(dir);
+  let id = 0;
+  const call = (name, args) => {
+    const r = spawnSync(process.execPath, [path.join(tools, 'workers.mjs')], { env, encoding: 'utf8',
+      input: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: { du_an: dir, ...args } } }) + '\n' });
+    const m = JSON.parse(r.stdout).result;
+    return m.isError ? { error: m.content[0].text } : JSON.parse(m.content[0].text);
+  };
+  assert.match(call('giao_viec', { ai: 'codex', viec: 'x' }).error, /không có trong team/);
+  write(path.join(dir, '.claude', 'team.json'), JSON.stringify({ lead: 'claude', ai: ['codex', 'agy'], models: { agy: { model: 'gemini-4-neon-low' } } }));
+  assert.match(call('giao_viec', { ai: 'gpt', viec: 'x' }).error, /ai phải là/);
+  assert.match(call('giao_viec', { ai: 'codex', viec: 'x', du_an: 'rel' }).error, /tuyệt đối/);
+
+  const a = call('giao_viec', { ai: 'codex', viec: 'thêm hàm', effort: 'low' });
+  assert.equal(a.ma, 'T01'); assert.equal(a.trang_thai, 'dang_lam');
+  const b = call('giao_viec', { ai: 'agy', viec: 'giao diện' });
+  assert.equal(b.ma, 'T02');
+  const c = call('giao_viec', { ai: 'claude', viec: 'HET_LUOT', ma: 't07' }); // the lead's own kind may work too
+  assert.equal(c.ma, 'T07');
+
+  const ra = call('xem_viec', { ma: 'T01', cho_giay: 60 });
+  assert.equal(ra.trang_thai, 'xong', JSON.stringify(ra));
+  assert.match(ra.ket_qua, /^STATUS: DONE \| T01 .*exec --cd .* -s workspace-write .*model_reasoning_effort=low -$/);
+  assert.match(fs.readFileSync(ra.log, 'utf8'), /\$ node --test\npass 6/);
+  const rb = call('xem_viec', { ma: 'T02', cho_giay: 60 });
+  assert.match(rb.ket_qua, /--mode auto .*--model gemini-4-neon-low/, 'model chosen on the page is used');
+  assert.doesNotMatch(rb.ket_qua, /skip-permissions/);
+  const rc = call('xem_viec', { ma: 'T07', cho_giay: 60 });
+  assert.equal(rc.trang_thai, 'het_han_muc', JSON.stringify(rc));
+  assert.deepEqual(call('xem_viec', {}).viec.map(j => [j.ma, j.trang_thai]), [['T01', 'xong'], ['T02', 'xong'], ['T07', 'het_han_muc']]);
+  assert.equal(call('giao_viec', { ai: 'codex', viec: 'y' }).ma, 'T08');
+  assert.equal(call('huy_viec', { ma: 'T08' }).trang_thai, 'da_huy');
+  await new Promise(r => setTimeout(r, 1500));
+  assert.equal(call('xem_viec', { ma: 'T08' }).trang_thai, 'da_huy', 'a cancelled job stays cancelled');
+  assert.match(call('xem_viec', { ma: 'T99' }).error, /Không có việc/);
+});
+
+test('team page: token, only offered choices, saves and stops', async () => {
+  const dir = p('page'); write(path.join(dir, '.claude', 'team.json'), '{"lead":"codex","ai":[]}');
+  const c = spawn(process.execPath, [path.join(tools, 'picker.mjs'), dir], { env });
+  const url = await new Promise(r => c.stdout.once('data', d => r(String(d).trim())));
+  const u = new URL(url);
+  assert.equal((await fetch(`${u.origin}/`)).status, 403);
+  const html = await (await fetch(url)).text();
+  assert.ok(html.includes('Claude Code') && html.includes('Antigravity') && !html.includes('"codex":{'), 'the lead is not offered');
+  const save = await fetch(`${u.origin}/luu?t=${u.searchParams.get('t')}`, { method: 'POST', body: JSON.stringify({ ai: ['claude', 'agy', 'codex', 'gpt'],
+    models: { claude: { model: 'haiku', effort: 'max' }, agy: { model: 'gemini-4-neon-high' } } }) });
+  assert.equal(save.status, 200);
+  await new Promise(r => c.on('close', r));
+  assert.deepEqual(json(path.join(dir, '.claude', 'team.json')), { lead: 'codex', ai: ['claude', 'agy'], models: { claude: { model: 'haiku' }, agy: { model: 'gemini-4-neon-high' } } });
+});
+
+test('team pick by typing: numbers join, words after a number change the model, the rest is remembered', async () => {
+  const dir = p('form'), file = path.join(dir, '.claude', 'team.json');
+  write(file, '{"lead":"codex","ai":["claude"],"models":{"claude":{"model":"haiku"}}}');
+  const pick = tra_loi => new Promise(res => {
+    const c = spawn(process.execPath, [path.join(tools, 'workers.mjs')], { env }), say = o => c.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
+    let buf = ''; c.stdout.on('data', d => { buf += d; const l = buf.split('\n'); buf = l.pop(); for (const m of l.map(x => JSON.parse(x)))
+      if (m.id === 2) { c.stdin.end(); res({ error: m.result.isError, text: m.result.content[0].text }); } });
+    say({ id: 1, method: 'initialize', params: { capabilities: { elicitation: {} } } }); // even apps with forms get the typed board
+    say({ id: 2, method: 'tools/call', params: { name: 'chon_team', arguments: { du_an: dir, ...(tra_loi && { tra_loi }) } } });
+  });
+  const board = JSON.parse((await pick()).text).bang;
+  assert.match(board, /^1\. Claude Code ✓ · đang dùng: Haiku/m);
+  assert.match(board, /^2\. Antigravity · đang dùng: Mặc định/m);
+  assert.match(board, /Gemini Neon, Orchestrator \(Carbon\)/);
+  await pick('1, 2 neon higt, 3');
+  assert.deepEqual(json(file), { lead: 'codex', ai: ['claude', 'agy', 'deepseek'], models: { claude: { model: 'haiku' }, agy: { model: 'gemini-4-neon-high' } } });
+  await pick('2');
+  assert.deepEqual(json(file).models, { claude: { model: 'haiku' }, agy: { model: 'gemini-4-neon-high' } }, 'a dropped AI keeps its model for next time');
+  await pick('1 mặc định cao, 2 thấp');
+  assert.deepEqual(json(file), { lead: 'codex', ai: ['claude', 'agy'], models: { claude: { model: 'default', effort: 'high' }, agy: { model: 'gemini-4-neon-low' } } });
+  await pick('2 orchestrator');
+  assert.deepEqual(json(file).models.agy, { model: 'gemini-pro-orchestrator' });
+  await pick('2 gemini');
+  assert.deepEqual(json(file).models.agy, { model: 'gemini-4-neon-high' }, 'a short name takes the first match, at high when no level');
+  for (const bad of ['9', '2 xyz', '1 sonnet', '1 opus', '1 haiku siêu']) assert.ok((await pick(bad)).error, bad);
+});
+
+test('call phrases: add and remove, written into the skill and the rules files', () => {
+  const r0 = node(path.join(tools, 'install.mjs'), '--lead', 'codex'); assert.equal(r0.status, 0, r0.stdout + r0.stderr);
+  assert.match(r0.stdout, /Cách dùng/);
+  const skillOf = () => fs.readFileSync(p('.codex', 'skills', 'team-ai', 'SKILL.md'), 'utf8');
+  assert.ok(skillOf().includes('"ae ơi", "anh em ơi", "điểm danh"') && !skillOf().includes('{{GOI}}'));
+  const team = (...a) => node(path.join(tools, 'team.mjs'), 'goi', ...a);
+  assert.equal(team('them', 'đội ơi').status, 0);
+  assert.equal(team('bo', 'điểm danh').status, 0);
+  assert.ok(skillOf().includes('"ae ơi", "anh em ơi", "đội ơi"'), skillOf());
+  assert.ok(fs.readFileSync(p('.codex', 'AGENTS.md'), 'utf8').includes('"đội ơi"'));
+  assert.match(node(path.join(tools, 'install.mjs'), '--check').stdout, /✓ \.codex.skills.team-ai.SKILL\.md up to date/);
+  assert.equal(team('bo', 'không có').status, 1);
+  assert.equal(team('them', 'a"b').status, 1);
+  team('bo', 'ae ơi'); team('bo', 'anh em ơi');
+  assert.equal(team('bo', 'đội ơi').status, 1, 'at least one phrase stays');
+  assert.equal(node(path.join(tools, 'install.mjs'), '--uninstall').status, 0);
+  fs.rmSync(path.join(tools, 'cau-goi.json'));
+});
+
+test('an older install with Ui_Nexus_Agent is taken out of the apps', () => {
+  write(p('Tools', 'Ui_Nexus_Agent', 'scripts', 'install.mjs'), `import fs from 'node:fs'; const f = ${JSON.stringify(p('.claude.json'))};
+if (process.argv.includes('--uninstall')) { const o = JSON.parse(fs.readFileSync(f, 'utf8')); delete o.mcpServers.ui_nexus_agent; fs.writeFileSync(f, JSON.stringify(o)); fs.writeFileSync(f + '.nexus-gone', ''); }`);
+  write(p('.claude.json'), JSON.stringify({ mcpServers: { ui_nexus_agent: { command: 'n' } } }));
+  const r = node(path.join(tools, 'install.mjs')); assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(fs.existsSync(p('.claude.json.nexus-gone')));
+  assert.ok(!json(p('.claude.json')).mcpServers.ui_nexus_agent);
+  node(path.join(tools, 'install.mjs'), '--uninstall');
 });

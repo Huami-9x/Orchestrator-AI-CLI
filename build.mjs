@@ -1,7 +1,6 @@
 // Builds one installer per lead: CAI-DAT-<LEAD>.md = huong-dan.md (filled in) + every file in src/.
 import fs from 'node:fs';
-export const FILES = ['install.mjs', 'team.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md',
-  'nexus-core.mjs', 'nexus-mcp.mjs', 'nexus.mjs', 'nexus-install.mjs', 'nexus-SKILL.md', 'nexus-LICENSE.md'];
+export const FILES = ['install.mjs', 'team.mjs', 'workers.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 export const LEADS = {
   claude: { file: 'CAI-DAT-CLAUDE.md', LEAD: 'Claude Code', SKILL_PATH: '$HOME\\.claude\\skills\\team-ai\\SKILL.md' },
   codex: { file: 'CAI-DAT-CODEX.md', LEAD: 'Codex', SKILL_PATH: '$HOME\\.codex\\skills\\team-ai\\SKILL.md' },
