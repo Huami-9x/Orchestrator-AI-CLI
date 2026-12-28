@@ -1,6 +1,6 @@
 // Per-project AI team: which AIs are present on this PC (their official CLIs), and which ones this project uses, with which model.
 //   node team.mjs status [projectDir]          JSON board
-//   node team.mjs lead codex [projectDir]       which AI leads this project (claude, codex, agy)
+//   node team.mjs lead codex [projectDir]       which AI leads this project (claude, codex, agy, dsh)
 //   node team.mjs set codex,agy [projectDir]   save the team ("none" = the lead works alone)
 //   node team.mjs away agy [minutes]           out of quota: absent in every project (default 60)
 //   node team.mjs back agy                     present again
@@ -15,7 +15,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const AIS = ['claude', 'codex', 'agy', 'deepseek', 'fast-scout'];
-export const LEADS = ['claude', 'codex', 'agy'];
+const CLIS = ['claude', 'codex', 'agy']; // the AIs that also work, through their official CLI
+export const LEADS = [...CLIS, 'dsh']; // DeepSeek Harness only leads
 export const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const HOME = os.homedir();
 const AWAY = path.join(HOME, 'Tools', 'orchestrator-ai', 'away.json');
@@ -169,13 +170,13 @@ export async function probe(id) {
   return { installed: true, loggedIn: use.code === 0, quota, models };
 }
 
-const NAME = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
+export const NAME = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', dsh: 'DeepSeek Harness' };
 export async function status(dir, { models = false } = {}) {
   const team = readTeam(dir), away = readAway();
   const fullUntil = id => Math.max(away[id] > Date.now() ? away[id] : 0, id === 'codex' ? codexFullUntil() : 0);
-  const [money, ...probes] = await Promise.all([fullUntil('deepseek') ? null : balance(), ...LEADS.map(probe)]);
+  const [money, ...probes] = await Promise.all([fullUntil('deepseek') ? null : balance(), ...CLIS.map(probe)]);
   const ais = {};
-  LEADS.forEach((id, i) => {
+  CLIS.forEach((id, i) => {
     const p = probes[i];
     const note = id === team.lead ? 'điều phối' : !p.installed ? 'chưa cài trên máy' : !p.loggedIn ? 'chưa đăng nhập'
       : fullUntil(id) ? `tạm vắng: hết hạn mức, có lại khoảng ${when(fullUntil(id))}` : 'có mặt';
@@ -222,7 +223,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     else {
       if (cmd === 'set' && a) writeTeam(path.resolve(b || '.'), a);
       else if (cmd === 'lead' && a) writeLead(path.resolve(b || '.'), a);
-      else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | lead <claude|codex|agy> [dir] | set <claude,codex,agy,deepseek,fast-scout|none> [dir] | chon [dir] | goi [them|bo "câu"] | away <ai> [minutes] | back <ai> | key');
+      else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | lead <claude|codex|agy|dsh> [dir] | set <claude,codex,agy,deepseek,fast-scout|none> [dir] | chon [dir] | goi [them|bo "câu"] | away <ai> [minutes] | back <ai> | key');
       console.log(JSON.stringify(await status(path.resolve((cmd === 'status' ? a : b) || '.')), null, 2));
     }
   } catch (e) { console.error(e.message); process.exitCode = 1; }

@@ -143,6 +143,50 @@ test('Codex and Antigravity can lead too, next to Claude', () => {
   for (const d of leads) assert.ok(!fs.existsSync(d), d);
 });
 
+test('DeepSeek Harness can lead; the user\'s own patch rows survive', () => {
+  const inst = (...a) => node(path.join(tools, 'install.mjs'), ...a), ok = r => assert.equal(r.status, 0, r.stdout + r.stderr);
+  const patch = p('.dsh', 'profiles', 'desktop', 'cordis.patch.yml'), text = () => fs.readFileSync(patch, 'utf8');
+  const lead = p('.dsh', 'skills', 'team-ai', 'SKILL.md'), resume = p('.dsh', 'skills', 'lam-tiep', 'SKILL.md');
+  assert.match(inst('--lead', 'dsh').stderr, /open that app once first/);
+  assert.ok(!fs.existsSync(p('.dsh')), 'nothing is created for an app that is not there');
+
+  const own = '# my layer\n- id: ui-chat\n  config:\n    transcriptView: detailed\n';
+  write(patch, own);
+  ok(inst()); assert.ok(fs.existsSync(resume)); assert.equal(text(), own, 'not a lead: no MCP servers');
+  ok(inst('--lead', 'dsh')); ok(inst('--lead', 'dsh'));
+  assert.ok(fs.existsSync(lead) && !fs.existsSync(resume));
+  assert.ok(text().startsWith(own), text());
+  for (const s of ['deepseek_worker', 'team_workers']) assert.equal(text().split(`"serverName":"${s}"`).length, 2, text());
+  assert.equal(text().split('"toolCallTimeoutMs":660000').length, 3, 'xem_viec waits longer than the 60 s default');
+  assert.ok(fs.readFileSync(p('.dsh', 'AGENTS.md'), 'utf8').includes('.dsh/skills/team-ai/SKILL.md'));
+  const check = inst('--check').stdout;
+  assert.match(check, /✓ leads installed: claude, dsh/);
+  assert.match(check, /✓ MCP registered in ~\/\.dsh\/profiles\/desktop\/cordis\.patch\.yml/);
+
+  const later = '- id: permission\n  config:\n    defaultPreset: workspace-write\n'; // the app adds settings below our rows
+  fs.appendFileSync(patch, later);
+  ok(inst('--uninstall'));
+  assert.equal(text(), own + later);
+  assert.ok(!fs.existsSync(lead));
+
+  write(patch, '# empty layer\n[]\n');
+  ok(inst('--lead', 'dsh')); assert.ok(!/^\[\]/m.test(text()), text());
+  ok(inst('--uninstall')); assert.equal(text(), '# empty layer\n[]\n', 'an empty patch file would stop the app from starting');
+  fs.rmSync(p('.dsh'), { recursive: true });
+
+  const dir = p('dsh project'); fs.mkdirSync(dir);
+  const s = JSON.parse(node(path.join(tools, 'team.mjs'), 'lead', 'dsh', dir).stdout);
+  assert.equal(s.lead, 'dsh');
+  assert.ok(!s.ais.dsh, 'it leads only, it is not a worker');
+  node(path.join(tools, 'team.mjs'), 'set', 'codex,deepseek', dir);
+  assert.deepEqual(json(path.join(dir, '.claude', 'team.json')), { lead: 'dsh', ai: ['codex', 'deepseek'] }, 'the DeepSeek API worker is separate');
+  const r = spawnSync(process.execPath, [path.join(tools, 'workers.mjs')], { env, encoding: 'utf8',
+    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'chon_team', arguments: { du_an: dir } } }) + '\n' });
+  const board = JSON.parse(JSON.parse(r.stdout).result.content[0].text).bang;
+  assert.match(board, /điều phối: DeepSeek Harness/);
+  assert.match(board, /^2\. Codex ✓/m);
+});
+
 test('Codex limits are read from its newest log', () => {
   const dir = p('logs', '2026'), soon = Math.floor(Date.now() / 1000) + 3600;
   const line = (used, resets_at) => JSON.stringify({ payload: { rate_limits: { limit_id: 'codex', primary: { used_percent: used, resets_at }, secondary: { used_percent: 1, resets_at } } } }) + '\n';
@@ -280,6 +324,15 @@ test('team page: token, only offered choices, saves and stops', async () => {
   assert.equal(save.status, 200);
   await new Promise(r => c.on('close', r));
   assert.deepEqual(json(path.join(dir, '.claude', 'team.json')), { lead: 'codex', ai: ['claude', 'agy'], models: { claude: { model: 'haiku' }, agy: { model: 'gemini-4-neon-high' } } });
+});
+
+test('team page opens when DeepSeek Harness leads', async () => {
+  const dir = p('page dsh'); write(path.join(dir, '.claude', 'team.json'), '{"lead":"dsh","ai":[]}');
+  const c = spawn(process.execPath, [path.join(tools, 'picker.mjs'), dir], { env });
+  try {
+    const url = await new Promise(r => c.stdout.once('data', d => r(String(d).trim())));
+    assert.match(await (await fetch(url)).text(), /Điều phối: DeepSeek Harness/);
+  } finally { c.kill(); }
 });
 
 test('team pick by typing: numbers join, words after a number change the model, the rest is remembered', async () => {

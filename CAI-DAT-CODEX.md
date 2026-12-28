@@ -2,7 +2,7 @@
 
 **Dành cho người dùng:** đưa file này cho Codex rồi gõ "cài theo file này". Cài một lần cho cả máy, dùng được ở mọi dự án.
 
-Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md`, `CAI-DAT-CODEX.md`, `CAI-DAT-ANTIGRAVITY.md`. Một máy cài được 2–3 file. Mỗi dự án có một AI điều phối: bạn chat trong app của nó. Các AI còn lại làm thợ chạy ngầm bằng CLI chính chủ, không cần mở app của chúng.
+Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md`, `CAI-DAT-CODEX.md`, `CAI-DAT-ANTIGRAVITY.md`, `CAI-DAT-DEEPSEEK.md` (DeepSeek Harness). Một máy cài được nhiều file. Mỗi dự án có một AI điều phối: bạn chat trong app của nó. Các AI còn lại làm thợ chạy ngầm bằng CLI chính chủ, không cần mở app của chúng.
 
 **Dành cho AI đang đọc file này:** đây là hướng dẫn cài đặt. Các quy tắc an toàn và quyền hiện có của bạn vẫn giữ nguyên. Trả lời người dùng bằng tiếng Việt, ngắn gọn.
 
@@ -11,7 +11,7 @@ Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md
 Chạy trong PowerShell:
 
 ```powershell
-Test-Path "$HOME\.codex\skills\team-ai\SKILL.md"; node -v; Test-Path "$HOME\.codex"; Test-Path "$HOME\.gemini\antigravity"; [bool](Get-Command claude -EA 0); [bool](Get-Command agy -EA 0)
+Test-Path "$HOME\.codex\skills\team-ai\SKILL.md"; node -v; Test-Path "$HOME\.codex"; Test-Path "$HOME\.gemini\antigravity"; [bool](Get-Command claude -EA 0); [bool](Get-Command agy -EA 0); Test-Path "$HOME\.dsh"
 ```
 
 - **Dòng đầu là True:** máy đã cài bản Codex điều phối rồi, không cài lại cho từng dự án. Chỉ chạy lệnh kiểm tra ở mục 5. Đạt thì chuyển sang mục 6. Chỉ làm lại mục 1–3 khi có dòng `✗` mà mục 5 không ghi là bình thường, khi máy vừa có thêm Codex hoặc Antigravity, hoặc khi người dùng đưa bản mới của file này.
@@ -24,6 +24,7 @@ Test-Path "$HOME\.codex\skills\team-ai\SKILL.md"; node -v; Test-Path "$HOME\.cod
 | Antigravity (`.gemini\antigravity` là False) | Chỉ khi muốn dùng | Người dùng cài từ https://antigravity.google, đăng nhập và mở một lần |
 | CLI `claude` (dòng 5 là False) | Khi muốn Claude làm thợ | `irm https://claude.ai/install.ps1 \| iex`, rồi chạy `claude` một lần để đăng nhập |
 | CLI `agy` (dòng 6 là False) | Khi muốn Antigravity làm thợ | Trong Antigravity: cài Antigravity CLI theo hướng dẫn của app, rồi chạy `agy login` |
+| DeepSeek Harness (dòng 7 là False) | Chỉ khi muốn nó điều phối | Người dùng cài từ https://harness.deepseek.com, đăng nhập và mở một lần. Nó chỉ điều phối, không làm thợ |
 
 Codex không cần cài CLI riêng: bộ cài dùng CLI nằm sẵn trong app Codex. Cài Node xong phải mở lại Codex để nhận lệnh mới. Thiếu app hay CLI nào thì AI đó chỉ hiện "chưa cài", vẫn cài tiếp được. Sau này có thêm app thì chạy lại mục 3.
 
@@ -32,11 +33,11 @@ Codex không cần cài CLI riêng: bộ cài dùng CLI nằm sẵn trong app Co
 Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước khi sửa:
 
 - Chép các script vào `~/Tools/orchestrator-ai`. Không tải gì từ mạng.
-- Thêm skill `team-ai` (điều phối), MCP `team_workers` (giao việc cho Claude, Codex, Antigravity qua CLI chính chủ của chúng) và MCP `deepseek_worker` vào Codex. Nếu là Claude thì thêm cả subagent `fast-scout`.
+- Thêm skill `team-ai` (điều phối), MCP `team_workers` (giao việc cho Claude, Codex, Antigravity qua CLI chính chủ của chúng) và MCP `deepseek_worker` vào Codex. Nếu là Claude thì thêm cả subagent `fast-scout`. Nếu là DeepSeek Harness thì hai MCP này nằm trong một khối có dấu `ORCHESTRATOR_AI` ở cuối `~/.dsh/profiles/desktop/cordis.patch.yml`, phần cũ của file giữ nguyên.
 - Thợ chạy ngầm trong thư mục dự án, được sửa file và chạy lệnh build, test. Mỗi CLI tự chặn lệnh nguy hiểm theo cơ chế an toàn của nó (Codex: sandbox chỉ ghi trong dự án; Claude và Antigravity: chế độ auto). Không bao giờ dùng chế độ bỏ qua mọi quyền.
 - Nếu máy đã cài bản cũ dùng Ui_Nexus_Agent: gỡ nó khỏi các app (thư mục `~/Tools/Ui_Nexus_Agent` để lại).
-- Thêm skill `lam-tiep` vào Codex và Antigravity nếu app đó không điều phối, để chúng làm tiếp khi AI điều phối hết hạn mức.
-- Thêm một khối luật ngắn (có dấu `ORCHESTRATOR_AI`) vào cuối `~/.codex/AGENTS.md` và `~/.gemini/GEMINI.md`, vì Codex và Antigravity có thể chỉ thấy tên skill, không thấy câu gọi "ae ơi". Nội dung cũ của hai file giữ nguyên.
+- Thêm skill `lam-tiep` vào Codex, Antigravity và DeepSeek Harness nếu app đó không điều phối, để chúng làm tiếp khi AI điều phối hết hạn mức.
+- Thêm một khối luật ngắn (có dấu `ORCHESTRATOR_AI`) vào cuối `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` và `~/.dsh/AGENTS.md` (app nào có trên máy), vì các app này có thể chỉ thấy tên skill, không thấy câu gọi "ae ơi". Nội dung cũ của các file giữ nguyên.
 - Bản điều phối của AI khác đã cài trước đó được giữ nguyên.
 
 Không sửa `~/.claude/CLAUDE.md`.
@@ -124,6 +125,7 @@ Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì ch�
 - Thợ và DeepSeek bị chặn bằng code nếu dự án chưa chọn AI đó.
 - Thợ chạy ngầm nên không hỏi lại được bạn. Việc mơ hồ thì nó báo BLOCKED, AI điều phối hỏi bạn.
 - Việc thợ làm không hiện trong danh sách chat của app thợ. Xem trong `.claude/jobs/` của dự án.
+- DeepSeek Harness chỉ điều phối. Quyền của chính nó theo cài đặt của app: chế độ `danger-full-access` cho nó chạy mọi lệnh không hỏi, nên chọn `workspace-write` trong Settings của app.
 
 ## Gỡ
 
@@ -140,7 +142,7 @@ Lệnh này gỡ bản điều phối của mọi AI. Thư mục `~/Tools`, key 
 <!-- FILE: install.mjs -->
 ~~~~~~js
 // Orchestrator AI installer (Windows, Node 24+). Safe to run again.
-//   node install.mjs --lead codex   install, with this AI as a lead (claude, codex or agy; default claude).
+//   node install.mjs --lead codex   install, with this AI as a lead (claude, codex, agy or dsh = DeepSeek Harness; default claude).
 //                                   Run once per AI that may lead; leads installed earlier are kept.
 //   node install.mjs --check        verify
 //   node install.mjs --refresh      rewrite the skill and rules of the leads already installed (after the call phrases change)
@@ -161,13 +163,15 @@ const script = f => path.join(TOOLS, f).replace(/\\/g, '/');
 const NODE = process.execPath.replace(/\\/g, '/');
 const CLAUDE_JSON = path.join(HOME, '.claude.json'), CODEX_TOML = path.join(HOME, '.codex', 'config.toml');
 const AGY_JSON = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
-const LEADS = ['claude', 'codex', 'agy'];
-const APP_DIR = { claude: CLAUDE, codex: path.join(HOME, '.codex'), agy: path.join(HOME, '.gemini', 'antigravity') };
-const SKILLS = { claude: path.join(CLAUDE, 'skills'), codex: path.join(HOME, '.codex', 'skills'), agy: path.join(HOME, '.gemini', 'config', 'skills') };
+const DSH = process.env.DSH_HOME || path.join(HOME, '.dsh'), DSH_PATCH = path.join(DSH, 'profiles', 'desktop', 'cordis.patch.yml');
+const LEADS = ['claude', 'codex', 'agy', 'dsh'];
+const APP_DIR = { claude: CLAUDE, codex: path.join(HOME, '.codex'), agy: path.join(HOME, '.gemini', 'antigravity'), dsh: DSH };
+const SKILLS = { claude: path.join(CLAUDE, 'skills'), codex: path.join(HOME, '.codex', 'skills'), agy: path.join(HOME, '.gemini', 'config', 'skills'), dsh: path.join(DSH, 'skills') };
 const skill = (app, name) => path.join(SKILLS[app], name, 'SKILL.md');
 const BEGIN = '# BEGIN ORCHESTRATOR_AI', END = '# END ORCHESTRATOR_AI';
-// Codex and Antigravity may list skills by name only, so "ae ơi" needs a line in their global rules.
-const RULES = { codex: path.join(HOME, '.codex', 'AGENTS.md'), agy: path.join(HOME, '.gemini', 'GEMINI.md') };
+// Codex, Antigravity and DeepSeek Harness may list skills by name only, so "ae ơi" needs a line in their global rules.
+const RULES = { codex: path.join(HOME, '.codex', 'AGENTS.md'), agy: path.join(HOME, '.gemini', 'GEMINI.md'), dsh: path.join(DSH, 'AGENTS.md') };
+const OTHERS = ['codex', 'agy', 'dsh']; // the apps that get the rules line, and "làm tiếp" when they do not lead
 const MD_BEGIN = '<!-- BEGIN ORCHESTRATOR_AI -->', MD_END = '<!-- END ORCHESTRATOR_AI -->';
 const slash = f => f.replace(/\\/g, '/');
 // The phrases that call the team: ~/Tools/orchestrator-ai/cau-goi.json, edited with "team.mjs goi".
@@ -177,16 +181,16 @@ const render = src => read(path.join(HERE, src)).replaceAll('{{GOI}}', quoted())
 const ruleBlock = (app, leads) => [MD_BEGIN, leads.includes(app)
   ? `Khi người dùng nói ${quoted()}, "đổi team", "đổi điều phối", "đổi câu gọi" hoặc "làm tiếp": đọc và làm theo \`${slash(skill(app, 'team-ai'))}\` trước khi trả lời.`
   : `Khi người dùng nói "làm tiếp" trong dự án có HANDOFF.md: đọc và làm theo \`${slash(skill(app, 'lam-tiep'))}\` trước khi trả lời.`, MD_END].join('\n');
-const ruleApps = () => ['codex', 'agy'].filter(a => fs.existsSync(APP_DIR[a]));
+const ruleApps = () => OTHERS.filter(a => fs.existsSync(APP_DIR[a]));
 
 const read = f => fs.readFileSync(f, 'utf8');
 const readJson = f => fs.existsSync(f) ? JSON.parse(read(f).replace(/^\uFEFF/, '')) : {};
 const ours = f => fs.existsSync(f) && read(f).includes('team.json');
 const installedLeads = () => LEADS.filter(l => ours(skill(l, 'team-ai')));
-// The team skill goes to every lead; "làm tiếp" (work on alone) to Codex / Antigravity on this PC when they do not lead.
+// The team skill goes to every lead; "làm tiếp" (work on alone) to the other apps on this PC when they do not lead.
 const copies = leads => [...leads.map(l => ['SKILL.md', skill(l, 'team-ai')]),
   ...(leads.includes('claude') ? [['fast-scout.md', path.join(CLAUDE, 'agents', 'fast-scout.md')]] : []),
-  ...['codex', 'agy'].filter(a => !leads.includes(a) && fs.existsSync(APP_DIR[a])).map(a => ['lam-tiep.md', skill(a, 'lam-tiep')])];
+  ...OTHERS.filter(a => !leads.includes(a) && fs.existsSync(APP_DIR[a])).map(a => ['lam-tiep.md', skill(a, 'lam-tiep')])];
 const same = (src, dest) => fs.existsSync(dest) && read(dest) === render(src);
 function backup(f) { if (fs.existsSync(f) && !fs.existsSync(`${f}.bak-orchestrator-ai`)) fs.copyFileSync(f, `${f}.bak-orchestrator-ai`); }
 // Earlier versions passed work between chats with Ui_Nexus_Agent. Take it out of the apps; its folder stays.
@@ -208,6 +212,10 @@ function editJson(file, fn) { const o = readJson(file); fn(o); writeSafe(file, J
 function strip(t, begin = BEGIN, end = END) { const a = t.indexOf(begin), b = t.indexOf(end); return a < 0 || b < a ? t : (t.slice(0, a).trimEnd() + '\n' + t.slice(b + end.length).trimStart()).trimStart(); }
 const addBlock = (file, block, begin, end) => writeSafe(file, (strip(fs.existsSync(file) ? read(file) : '', begin, end).trimEnd() + '\n\n' + block + '\n').trimStart());
 const tomlBlock = [BEGIN, ...Object.entries(SERVERS).flatMap(([n, f]) => [`[mcp_servers.${n}]`, `command = ${JSON.stringify(NODE)}`, `args = [${JSON.stringify(script(f))}]`, 'tool_timeout_sec = 660']), END].join('\n');
+// DeepSeek Harness: one server row per line, in YAML flow form, so a row the app adds later never lands inside ours.
+// xem_viec waits up to 300 s; the Harness cuts a tool call after 60 s unless told otherwise.
+const dshBlock = [BEGIN, ...Object.entries(SERVERS).map(([n, f]) => `- insert: [${JSON.stringify({ id: `orchestrator-ai-${n}`, name: '@deepseek-ai/dsh-mcp-manager/server',
+  config: { serverName: n, transport: 'stdio', command: NODE, args: [script(f)], toolCallTimeoutMs: 660000 } })}]`), END].join('\n');
 const jsonServers = (file, entry) => ({
   add: () => editJson(file, o => { o.mcpServers = { ...o.mcpServers }; for (const [n, f] of Object.entries(SERVERS)) o.mcpServers[n] = entry(script(f)); }),
   has: () => Object.entries(SERVERS).every(([n, f]) => readJson(file).mcpServers?.[n]?.args?.[0] === script(f)),
@@ -220,6 +228,11 @@ const MCP = {
     has: () => fs.existsSync(CODEX_TOML) && read(CODEX_TOML).includes(tomlBlock),
     remove: () => writeSafe(CODEX_TOML, strip(read(CODEX_TOML))) },
   agy: { where: '~/.gemini/config/mcp_config.json', file: AGY_JSON, ...jsonServers(AGY_JSON, f => ({ command: NODE, args: [f] })) },
+  dsh: { where: '~/.dsh/profiles/desktop/cordis.patch.yml', file: DSH_PATCH,
+    add: () => { if (fs.existsSync(DSH_PATCH)) writeSafe(DSH_PATCH, read(DSH_PATCH).replace(/^\[\][ \t]*$/m, '')); addBlock(DSH_PATCH, dshBlock); },
+    has: () => fs.existsSync(DSH_PATCH) && read(DSH_PATCH).includes(dshBlock),
+    // an empty or comments-only patch file stops the app from starting: leave "[]" then
+    remove: () => { const t = strip(read(DSH_PATCH)); writeSafe(DSH_PATCH, /^-/m.test(t) ? t : `${t.trimEnd()}\n[]\n`.trimStart()); } },
 };
 
 // Shown after install: how to call the team and change things later.
@@ -302,7 +315,7 @@ try {
 ~~~~~~js
 // Per-project AI team: which AIs are present on this PC (their official CLIs), and which ones this project uses, with which model.
 //   node team.mjs status [projectDir]          JSON board
-//   node team.mjs lead codex [projectDir]       which AI leads this project (claude, codex, agy)
+//   node team.mjs lead codex [projectDir]       which AI leads this project (claude, codex, agy, dsh)
 //   node team.mjs set codex,agy [projectDir]   save the team ("none" = the lead works alone)
 //   node team.mjs away agy [minutes]           out of quota: absent in every project (default 60)
 //   node team.mjs back agy                     present again
@@ -317,7 +330,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const AIS = ['claude', 'codex', 'agy', 'deepseek', 'fast-scout'];
-export const LEADS = ['claude', 'codex', 'agy'];
+const CLIS = ['claude', 'codex', 'agy']; // the AIs that also work, through their official CLI
+export const LEADS = [...CLIS, 'dsh']; // DeepSeek Harness only leads
 export const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const HOME = os.homedir();
 const AWAY = path.join(HOME, 'Tools', 'orchestrator-ai', 'away.json');
@@ -471,13 +485,13 @@ export async function probe(id) {
   return { installed: true, loggedIn: use.code === 0, quota, models };
 }
 
-const NAME = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
+export const NAME = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', dsh: 'DeepSeek Harness' };
 export async function status(dir, { models = false } = {}) {
   const team = readTeam(dir), away = readAway();
   const fullUntil = id => Math.max(away[id] > Date.now() ? away[id] : 0, id === 'codex' ? codexFullUntil() : 0);
-  const [money, ...probes] = await Promise.all([fullUntil('deepseek') ? null : balance(), ...LEADS.map(probe)]);
+  const [money, ...probes] = await Promise.all([fullUntil('deepseek') ? null : balance(), ...CLIS.map(probe)]);
   const ais = {};
-  LEADS.forEach((id, i) => {
+  CLIS.forEach((id, i) => {
     const p = probes[i];
     const note = id === team.lead ? 'điều phối' : !p.installed ? 'chưa cài trên máy' : !p.loggedIn ? 'chưa đăng nhập'
       : fullUntil(id) ? `tạm vắng: hết hạn mức, có lại khoảng ${when(fullUntil(id))}` : 'có mặt';
@@ -524,7 +538,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
     else {
       if (cmd === 'set' && a) writeTeam(path.resolve(b || '.'), a);
       else if (cmd === 'lead' && a) writeLead(path.resolve(b || '.'), a);
-      else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | lead <claude|codex|agy> [dir] | set <claude,codex,agy,deepseek,fast-scout|none> [dir] | chon [dir] | goi [them|bo "câu"] | away <ai> [minutes] | back <ai> | key');
+      else if (cmd !== 'status') throw new Error('Usage: node team.mjs status [dir] | lead <claude|codex|agy|dsh> [dir] | set <claude,codex,agy,deepseek,fast-scout|none> [dir] | chon [dir] | goi [them|bo "câu"] | away <ai> [minutes] | back <ai> | key');
       console.log(JSON.stringify(await status(path.resolve((cmd === 'status' ? a : b) || '.')), null, 2));
     }
   } catch (e) { console.error(e.message); process.exitCode = 1; }
@@ -543,7 +557,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cliCmd, LEVEL, readTeam, saveTeam, status } from './team.mjs';
+import { cliCmd, LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
 
 const WORKERS = ['claude', 'codex', 'agy'];
 const QUOTA = /usage limit|limit reached|hit your .{0,20}limit|rate.?limit|quota|exhausted|resource_exhausted|\b429\b|too many requests|out of credits|insufficient balance/i;
@@ -673,7 +687,7 @@ const example = rows => { const i = rows.findIndex(([, a]) => a.models?.length >
 function menu(rows, s, dir) {
   const using = a => { const m = modelOf(a), e = m?.inId ? a.model.slice(m.id.length + 1) : a.effort;
     return m ? ` · đang dùng: ${m.label}${e ? ` ${LEVEL[e]}` : ''}` : a.model ? ` · đang dùng: ${a.model}` : ''; };
-  return [`Team AI dự án ${path.basename(dir)} (điều phối: ${s.lead}). ✓ = đang trong team.`,
+  return [`Team AI dự án ${path.basename(dir)} (điều phối: ${NAME[s.lead] || 'chưa chốt'}). ✓ = đang trong team.`,
     ...rows.flatMap(([, a], i) => [`${i + 1}. ${a.name}${a.selected ? ' ✓' : ''}${using(a)} · ${[a.note, a.quota].filter(Boolean).join(' · ')}`,
       ...(a.models ? [`   model: ${a.models.map(m => m.label).join(', ')}`] : [])]),
     `Gõ số các AI tham gia, muốn đổi model thì ghi tên sau số, ví dụ: ${example(rows)}`,
@@ -765,7 +779,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { LEVEL, readTeam, saveTeam, status } from './team.mjs';
+import { LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
 
 const dir = path.resolve(process.argv[2] || '.');
 const token = crypto.randomBytes(12).toString('hex');
@@ -801,7 +815,7 @@ input[type=checkbox]{width:18px;height:18px} button{background:#3b82f6;color:#ff
 #done{display:none;font-size:17px;color:#6fd08c;margin-top:16px}
 </style><main>
 <h1>Team AI cho dự án ${esc(path.basename(dir))}</h1>
-<p>${esc(dir)} · Điều phối: ${esc(s.lead ? s.ais[s.lead].name : 'chưa chốt')}. Tích AI tham gia, rồi chọn model và mức suy nghĩ. "Mặc định" là theo cấu hình của chính app đó.</p>
+<p>${esc(dir)} · Điều phối: ${esc(NAME[s.lead] || 'chưa chốt')}. Tích AI tham gia, rồi chọn model và mức suy nghĩ. "Mặc định" là theo cấu hình của chính app đó.</p>
 <form id="f"></form><button id="save">Lưu team</button><div id="done">Đã lưu. Quay lại chat và nói "xong".</div>
 <script>
 const S=${JSON.stringify(Object.fromEntries(rows))}, L=${JSON.stringify(LEVEL)};
@@ -968,15 +982,16 @@ description: >-
 
 # Team AI
 
-Tên của bạn trong team: Claude Code là `claude`, Codex là `codex`, Antigravity là `agy`. Gọi đó là `<bạn>`.
-Mỗi dự án có đúng một AI điều phối (`lead` trong `.claude/team.json`): lập kế hoạch, giao việc, kiểm tra kết quả. Thợ (Claude, Codex, Antigravity) chạy ngầm bằng CLI chính chủ của chúng trong thư mục dự án, qua MCP `team_workers`; người dùng không cần mở app của thợ. Trả lời người dùng ngắn gọn, bằng ngôn ngữ của họ.
+Tên của bạn trong team: Claude Code là `claude`, Codex là `codex`, Antigravity là `agy`, DeepSeek Harness là `dsh`. Gọi đó là `<bạn>`.
+Mỗi dự án có đúng một AI điều phối (`lead` trong `.claude/team.json`): lập kế hoạch, giao việc, kiểm tra kết quả. Thợ (Claude, Codex, Antigravity) chạy ngầm bằng CLI chính chủ của chúng trong thư mục dự án, qua MCP `team_workers`; người dùng không cần mở app của thợ. DeepSeek Harness chỉ điều phối, không làm thợ; thợ `deepseek` là DeepSeek gọi qua API, tách riêng với nó. Trả lời người dùng ngắn gọn, bằng ngôn ngữ của họ.
 
 Lệnh dùng chung: `node "$HOME/Tools/orchestrator-ai/team.mjs" <lệnh> "<thư mục gốc dự án>"`, gọi tắt là `team.mjs`.
-`team.mjs` cần mạng, chạy CLI của các AI và ghi vào `~/Tools/orchestrator-ai`. Nếu bạn chạy trong sandbox (như Codex), chạy nó ngoài sandbox: xin quyền một lần cho lệnh bắt đầu bằng `node "$HOME/Tools/orchestrator-ai/team.mjs"`.
+`team.mjs` cần mạng, chạy CLI của các AI và ghi vào `~/Tools/orchestrator-ai`. Nếu bạn chạy trong sandbox (như Codex, hoặc DeepSeek Harness ở chế độ chỉ ghi trong dự án), chạy nó ngoài sandbox: xin quyền một lần cho lệnh bắt đầu bằng `node "$HOME/Tools/orchestrator-ai/team.mjs"`.
 
 **Cách hỏi người dùng:** hỏi bằng hộp bấm chọn của app, mỗi lựa chọn ngắn gọn:
 - Claude: `AskUserQuestion`.
 - Antigravity: `ask_question` (mỗi câu có `question`, `options`, `is_multi_select`).
+- DeepSeek Harness: `ask_user_question` (mỗi câu có `id`, `question`, `header`, `options` gồm `label`; câu chọn nhiều thì bật chọn nhiều nếu công cụ có).
 - Codex: `request_user_input_async` (mỗi câu có `title`, `options`), rồi gọi ngay `sleep` với `duration_ms: 600000` để chờ. Không kết thúc lượt khi chưa có câu trả lời, vì kết thúc lượt là hộp hỏi biến mất. `sleep` dừng sớm khi người dùng trả lời; hết 10 phút chưa có trả lời thì hỏi lại bằng chữ.
 - Không có công cụ đó, công cụ báo lỗi, hoặc người dùng nói không thấy hộp: hỏi bằng chữ, danh sách đánh số (`1. Đồng ý`, `2. ...`), rồi kết thúc lượt và chờ người dùng gõ số.
 
@@ -994,7 +1009,7 @@ Chỉ người dùng được đổi điều phối và đổi team.
 
 1. Gọi công cụ `chon_team(du_an)` của MCP `team_workers` ngay, không cần đọc mã nguồn hay file mô tả công cụ. Hiện nguyên văn `bang` trong một khối code. Nếu bảng có DeepSeek, nói thêm một dòng: nội dung file giao cho DeepSeek sẽ gửi lên máy chủ DeepSeek và tính tiền theo lượng dùng.
    Rồi hỏi bằng hộp bấm chọn (xem "Cách hỏi người dùng"). Mọi lựa chọn phải ghi tên AI và model đang dùng, không dùng số hay tổ hợp số như `1, 2`.
-   - Claude, Antigravity: một câu chọn nhiều, "AI nào tham gia?", mỗi lựa chọn là một AI, ví dụ `Codex (Mặc định)`, `Claude Code (Sonnet 5.5 Vừa)`.
+   - Claude, Antigravity, DeepSeek Harness: một câu chọn nhiều, "AI nào tham gia?", mỗi lựa chọn là một AI, ví dụ `Codex (Mặc định)`, `Claude Code (Sonnet 5.5 Vừa)`.
    - Codex (hộp chỉ chọn một): trong cùng một lần gọi, mỗi AI một câu, ví dụ title "Claude Code (đang dùng Sonnet 5.5 Vừa) tham gia? Muốn đổi model thì gõ, ví dụ: tham gia, opus cao" (AI không có danh sách model như DeepSeek thì bỏ phần dặn), hai lựa chọn: lựa chọn đúng với hiện tại đứng đầu, `Tham gia, giữ Sonnet 5.5 Vừa` và `Không tham gia`.
    Dặn trong câu hỏi: muốn đổi model thì tự gõ câu trả lời, ví dụ `tham gia, opus cao`. Không hỏi bằng hộp được thì để người dùng gõ một dòng dưới bảng.
 2. Đổi câu trả lời thành một dòng theo số trong `bang`: AI được chọn ghi số, AI người dùng muốn đổi model thì ghi thêm tên model và mức sau số (ví dụ chọn Codex số 1 và gõ `codex luna cao` → `1 luna cao`). Người dùng tự gõ dòng thì lấy nguyên văn. Gọi `chon_team(du_an, tra_loi=<dòng đó>)`. Báo lỗi thì đưa lỗi cho người dùng và hỏi lại. Lưu xong, nhắc lại team trong một dòng. Họ chọn "như cũ" hoặc giao việc luôn thì giữ team.

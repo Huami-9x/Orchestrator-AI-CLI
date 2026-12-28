@@ -8,7 +8,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cliCmd, LEVEL, readTeam, saveTeam, status } from './team.mjs';
+import { cliCmd, LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
 
 const WORKERS = ['claude', 'codex', 'agy'];
 const QUOTA = /usage limit|limit reached|hit your .{0,20}limit|rate.?limit|quota|exhausted|resource_exhausted|\b429\b|too many requests|out of credits|insufficient balance/i;
@@ -138,7 +138,7 @@ const example = rows => { const i = rows.findIndex(([, a]) => a.models?.length >
 function menu(rows, s, dir) {
   const using = a => { const m = modelOf(a), e = m?.inId ? a.model.slice(m.id.length + 1) : a.effort;
     return m ? ` · đang dùng: ${m.label}${e ? ` ${LEVEL[e]}` : ''}` : a.model ? ` · đang dùng: ${a.model}` : ''; };
-  return [`Team AI dự án ${path.basename(dir)} (điều phối: ${s.lead}). ✓ = đang trong team.`,
+  return [`Team AI dự án ${path.basename(dir)} (điều phối: ${NAME[s.lead] || 'chưa chốt'}). ✓ = đang trong team.`,
     ...rows.flatMap(([, a], i) => [`${i + 1}. ${a.name}${a.selected ? ' ✓' : ''}${using(a)} · ${[a.note, a.quota].filter(Boolean).join(' · ')}`,
       ...(a.models ? [`   model: ${a.models.map(m => m.label).join(', ')}`] : [])]),
     `Gõ số các AI tham gia, muốn đổi model thì ghi tên sau số, ví dụ: ${example(rows)}`,

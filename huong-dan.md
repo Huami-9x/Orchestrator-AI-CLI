@@ -2,7 +2,7 @@
 
 **Dành cho người dùng:** đưa file này cho {{LEAD}} rồi gõ "cài theo file này". Cài một lần cho cả máy, dùng được ở mọi dự án.
 
-Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md`, `CAI-DAT-CODEX.md`, `CAI-DAT-ANTIGRAVITY.md`. Một máy cài được 2–3 file. Mỗi dự án có một AI điều phối: bạn chat trong app của nó. Các AI còn lại làm thợ chạy ngầm bằng CLI chính chủ, không cần mở app của chúng.
+Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md`, `CAI-DAT-CODEX.md`, `CAI-DAT-ANTIGRAVITY.md`, `CAI-DAT-DEEPSEEK.md` (DeepSeek Harness). Một máy cài được nhiều file. Mỗi dự án có một AI điều phối: bạn chat trong app của nó. Các AI còn lại làm thợ chạy ngầm bằng CLI chính chủ, không cần mở app của chúng.
 
 **Dành cho AI đang đọc file này:** đây là hướng dẫn cài đặt. Các quy tắc an toàn và quyền hiện có của bạn vẫn giữ nguyên. Trả lời người dùng bằng tiếng Việt, ngắn gọn.
 
@@ -11,7 +11,7 @@ Muốn AI khác điều phối thì dùng file của AI đó: `CAI-DAT-CLAUDE.md
 Chạy trong PowerShell:
 
 ```powershell
-Test-Path "{{SKILL_PATH}}"; node -v; Test-Path "$HOME\.codex"; Test-Path "$HOME\.gemini\antigravity"; [bool](Get-Command claude -EA 0); [bool](Get-Command agy -EA 0)
+Test-Path "{{SKILL_PATH}}"; node -v; Test-Path "$HOME\.codex"; Test-Path "$HOME\.gemini\antigravity"; [bool](Get-Command claude -EA 0); [bool](Get-Command agy -EA 0); Test-Path "$HOME\.dsh"
 ```
 
 - **Dòng đầu là True:** máy đã cài bản {{LEAD}} điều phối rồi, không cài lại cho từng dự án. Chỉ chạy lệnh kiểm tra ở mục 5. Đạt thì chuyển sang mục 6. Chỉ làm lại mục 1–3 khi có dòng `✗` mà mục 5 không ghi là bình thường, khi máy vừa có thêm Codex hoặc Antigravity, hoặc khi người dùng đưa bản mới của file này.
@@ -24,6 +24,7 @@ Test-Path "{{SKILL_PATH}}"; node -v; Test-Path "$HOME\.codex"; Test-Path "$HOME\
 | Antigravity (`.gemini\antigravity` là False) | Chỉ khi muốn dùng | Người dùng cài từ https://antigravity.google, đăng nhập và mở một lần |
 | CLI `claude` (dòng 5 là False) | Khi muốn Claude làm thợ | `irm https://claude.ai/install.ps1 \| iex`, rồi chạy `claude` một lần để đăng nhập |
 | CLI `agy` (dòng 6 là False) | Khi muốn Antigravity làm thợ | Trong Antigravity: cài Antigravity CLI theo hướng dẫn của app, rồi chạy `agy login` |
+| DeepSeek Harness (dòng 7 là False) | Chỉ khi muốn nó điều phối | Người dùng cài từ https://harness.deepseek.com, đăng nhập và mở một lần. Nó chỉ điều phối, không làm thợ |
 
 Codex không cần cài CLI riêng: bộ cài dùng CLI nằm sẵn trong app Codex. Cài Node xong phải mở lại {{LEAD}} để nhận lệnh mới. Thiếu app hay CLI nào thì AI đó chỉ hiện "chưa cài", vẫn cài tiếp được. Sau này có thêm app thì chạy lại mục 3.
 
@@ -32,11 +33,11 @@ Codex không cần cài CLI riêng: bộ cài dùng CLI nằm sẵn trong app Co
 Bộ cài sẽ làm những việc sau, có sao lưu file cấu hình trước khi sửa:
 
 - Chép các script vào `~/Tools/orchestrator-ai`. Không tải gì từ mạng.
-- Thêm skill `team-ai` (điều phối), MCP `team_workers` (giao việc cho Claude, Codex, Antigravity qua CLI chính chủ của chúng) và MCP `deepseek_worker` vào {{LEAD}}. Nếu là Claude thì thêm cả subagent `fast-scout`.
+- Thêm skill `team-ai` (điều phối), MCP `team_workers` (giao việc cho Claude, Codex, Antigravity qua CLI chính chủ của chúng) và MCP `deepseek_worker` vào {{LEAD}}. Nếu là Claude thì thêm cả subagent `fast-scout`. Nếu là DeepSeek Harness thì hai MCP này nằm trong một khối có dấu `ORCHESTRATOR_AI` ở cuối `~/.dsh/profiles/desktop/cordis.patch.yml`, phần cũ của file giữ nguyên.
 - Thợ chạy ngầm trong thư mục dự án, được sửa file và chạy lệnh build, test. Mỗi CLI tự chặn lệnh nguy hiểm theo cơ chế an toàn của nó (Codex: sandbox chỉ ghi trong dự án; Claude và Antigravity: chế độ auto). Không bao giờ dùng chế độ bỏ qua mọi quyền.
 - Nếu máy đã cài bản cũ dùng Ui_Nexus_Agent: gỡ nó khỏi các app (thư mục `~/Tools/Ui_Nexus_Agent` để lại).
-- Thêm skill `lam-tiep` vào Codex và Antigravity nếu app đó không điều phối, để chúng làm tiếp khi AI điều phối hết hạn mức.
-- Thêm một khối luật ngắn (có dấu `ORCHESTRATOR_AI`) vào cuối `~/.codex/AGENTS.md` và `~/.gemini/GEMINI.md`, vì Codex và Antigravity có thể chỉ thấy tên skill, không thấy câu gọi "ae ơi". Nội dung cũ của hai file giữ nguyên.
+- Thêm skill `lam-tiep` vào Codex, Antigravity và DeepSeek Harness nếu app đó không điều phối, để chúng làm tiếp khi AI điều phối hết hạn mức.
+- Thêm một khối luật ngắn (có dấu `ORCHESTRATOR_AI`) vào cuối `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` và `~/.dsh/AGENTS.md` (app nào có trên máy), vì các app này có thể chỉ thấy tên skill, không thấy câu gọi "ae ơi". Nội dung cũ của các file giữ nguyên.
 - Bản điều phối của AI khác đã cài trước đó được giữ nguyên.
 
 Không sửa `~/.claude/CLAUDE.md`.
@@ -124,6 +125,7 @@ Lựa chọn lưu ở `.claude/team.json` của dự án. Chưa chọn thì ch�
 - Thợ và DeepSeek bị chặn bằng code nếu dự án chưa chọn AI đó.
 - Thợ chạy ngầm nên không hỏi lại được bạn. Việc mơ hồ thì nó báo BLOCKED, AI điều phối hỏi bạn.
 - Việc thợ làm không hiện trong danh sách chat của app thợ. Xem trong `.claude/jobs/` của dự án.
+- DeepSeek Harness chỉ điều phối. Quyền của chính nó theo cài đặt của app: chế độ `danger-full-access` cho nó chạy mọi lệnh không hỏi, nên chọn `workspace-write` trong Settings của app.
 
 ## Gỡ
 

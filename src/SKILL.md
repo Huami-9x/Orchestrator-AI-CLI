@@ -8,15 +8,16 @@ description: >-
 
 # Team AI
 
-Tên của bạn trong team: Claude Code là `claude`, Codex là `codex`, Antigravity là `agy`. Gọi đó là `<bạn>`.
-Mỗi dự án có đúng một AI điều phối (`lead` trong `.claude/team.json`): lập kế hoạch, giao việc, kiểm tra kết quả. Thợ (Claude, Codex, Antigravity) chạy ngầm bằng CLI chính chủ của chúng trong thư mục dự án, qua MCP `team_workers`; người dùng không cần mở app của thợ. Trả lời người dùng ngắn gọn, bằng ngôn ngữ của họ.
+Tên của bạn trong team: Claude Code là `claude`, Codex là `codex`, Antigravity là `agy`, DeepSeek Harness là `dsh`. Gọi đó là `<bạn>`.
+Mỗi dự án có đúng một AI điều phối (`lead` trong `.claude/team.json`): lập kế hoạch, giao việc, kiểm tra kết quả. Thợ (Claude, Codex, Antigravity) chạy ngầm bằng CLI chính chủ của chúng trong thư mục dự án, qua MCP `team_workers`; người dùng không cần mở app của thợ. DeepSeek Harness chỉ điều phối, không làm thợ; thợ `deepseek` là DeepSeek gọi qua API, tách riêng với nó. Trả lời người dùng ngắn gọn, bằng ngôn ngữ của họ.
 
 Lệnh dùng chung: `node "$HOME/Tools/orchestrator-ai/team.mjs" <lệnh> "<thư mục gốc dự án>"`, gọi tắt là `team.mjs`.
-`team.mjs` cần mạng, chạy CLI của các AI và ghi vào `~/Tools/orchestrator-ai`. Nếu bạn chạy trong sandbox (như Codex), chạy nó ngoài sandbox: xin quyền một lần cho lệnh bắt đầu bằng `node "$HOME/Tools/orchestrator-ai/team.mjs"`.
+`team.mjs` cần mạng, chạy CLI của các AI và ghi vào `~/Tools/orchestrator-ai`. Nếu bạn chạy trong sandbox (như Codex, hoặc DeepSeek Harness ở chế độ chỉ ghi trong dự án), chạy nó ngoài sandbox: xin quyền một lần cho lệnh bắt đầu bằng `node "$HOME/Tools/orchestrator-ai/team.mjs"`.
 
 **Cách hỏi người dùng:** hỏi bằng hộp bấm chọn của app, mỗi lựa chọn ngắn gọn:
 - Claude: `AskUserQuestion`.
 - Antigravity: `ask_question` (mỗi câu có `question`, `options`, `is_multi_select`).
+- DeepSeek Harness: `ask_user_question` (mỗi câu có `id`, `question`, `header`, `options` gồm `label`; câu chọn nhiều thì bật chọn nhiều nếu công cụ có).
 - Codex: `request_user_input_async` (mỗi câu có `title`, `options`), rồi gọi ngay `sleep` với `duration_ms: 600000` để chờ. Không kết thúc lượt khi chưa có câu trả lời, vì kết thúc lượt là hộp hỏi biến mất. `sleep` dừng sớm khi người dùng trả lời; hết 10 phút chưa có trả lời thì hỏi lại bằng chữ.
 - Không có công cụ đó, công cụ báo lỗi, hoặc người dùng nói không thấy hộp: hỏi bằng chữ, danh sách đánh số (`1. Đồng ý`, `2. ...`), rồi kết thúc lượt và chờ người dùng gõ số.
 
@@ -34,7 +35,7 @@ Chỉ người dùng được đổi điều phối và đổi team.
 
 1. Gọi công cụ `chon_team(du_an)` của MCP `team_workers` ngay, không cần đọc mã nguồn hay file mô tả công cụ. Hiện nguyên văn `bang` trong một khối code. Nếu bảng có DeepSeek, nói thêm một dòng: nội dung file giao cho DeepSeek sẽ gửi lên máy chủ DeepSeek và tính tiền theo lượng dùng.
    Rồi hỏi bằng hộp bấm chọn (xem "Cách hỏi người dùng"). Mọi lựa chọn phải ghi tên AI và model đang dùng, không dùng số hay tổ hợp số như `1, 2`.
-   - Claude, Antigravity: một câu chọn nhiều, "AI nào tham gia?", mỗi lựa chọn là một AI, ví dụ `Codex (Mặc định)`, `Claude Code (Sonnet 5.5 Vừa)`.
+   - Claude, Antigravity, DeepSeek Harness: một câu chọn nhiều, "AI nào tham gia?", mỗi lựa chọn là một AI, ví dụ `Codex (Mặc định)`, `Claude Code (Sonnet 5.5 Vừa)`.
    - Codex (hộp chỉ chọn một): trong cùng một lần gọi, mỗi AI một câu, ví dụ title "Claude Code (đang dùng Sonnet 5.5 Vừa) tham gia? Muốn đổi model thì gõ, ví dụ: tham gia, opus cao" (AI không có danh sách model như DeepSeek thì bỏ phần dặn), hai lựa chọn: lựa chọn đúng với hiện tại đứng đầu, `Tham gia, giữ Sonnet 5.5 Vừa` và `Không tham gia`.
    Dặn trong câu hỏi: muốn đổi model thì tự gõ câu trả lời, ví dụ `tham gia, opus cao`. Không hỏi bằng hộp được thì để người dùng gõ một dòng dưới bảng.
 2. Đổi câu trả lời thành một dòng theo số trong `bang`: AI được chọn ghi số, AI người dùng muốn đổi model thì ghi thêm tên model và mức sau số (ví dụ chọn Codex số 1 và gõ `codex luna cao` → `1 luna cao`). Người dùng tự gõ dòng thì lấy nguyên văn. Gọi `chon_team(du_an, tra_loi=<dòng đó>)`. Báo lỗi thì đưa lỗi cho người dùng và hỏi lại. Lưu xong, nhắc lại team trong một dòng. Họ chọn "như cũ" hoặc giao việc luôn thì giữ team.

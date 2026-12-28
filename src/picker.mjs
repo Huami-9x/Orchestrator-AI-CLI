@@ -4,7 +4,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { LEVEL, readTeam, saveTeam, status } from './team.mjs';
+import { LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
 
 const dir = path.resolve(process.argv[2] || '.');
 const token = crypto.randomBytes(12).toString('hex');
@@ -40,7 +40,7 @@ input[type=checkbox]{width:18px;height:18px} button{background:#3b82f6;color:#ff
 #done{display:none;font-size:17px;color:#6fd08c;margin-top:16px}
 </style><main>
 <h1>Team AI cho dự án ${esc(path.basename(dir))}</h1>
-<p>${esc(dir)} · Điều phối: ${esc(s.lead ? s.ais[s.lead].name : 'chưa chốt')}. Tích AI tham gia, rồi chọn model và mức suy nghĩ. "Mặc định" là theo cấu hình của chính app đó.</p>
+<p>${esc(dir)} · Điều phối: ${esc(NAME[s.lead] || 'chưa chốt')}. Tích AI tham gia, rồi chọn model và mức suy nghĩ. "Mặc định" là theo cấu hình của chính app đó.</p>
 <form id="f"></form><button id="save">Lưu team</button><div id="done">Đã lưu. Quay lại chat và nói "xong".</div>
 <script>
 const S=${JSON.stringify(Object.fromEntries(rows))}, L=${JSON.stringify(LEVEL)};
