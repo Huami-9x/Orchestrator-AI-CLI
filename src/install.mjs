@@ -1,6 +1,6 @@
 // Orchestrator AI installer (Windows, Node 24+). Safe to run again.
-//   node install.mjs --lead codex   install, with this AI as a lead (claude, codex, agy or dsh = DeepSeek Harness; default claude).
-//                                   Run once per AI that may lead; leads installed earlier are kept.
+//   node install.mjs                install for every AI app on this PC: any of them can then lead a project. Run again after adding an app.
+//   node install.mjs --lead codex   only this AI as a lead (claude, codex, agy or dsh = DeepSeek Harness); leads installed earlier are kept.
 //   node install.mjs --check        verify
 //   node install.mjs --refresh      rewrite the skill and rules of the leads already installed (after the call phrases change)
 //   node install.mjs --uninstall    remove what it added, for every lead
@@ -22,7 +22,8 @@ const CLAUDE_JSON = path.join(HOME, '.claude.json'), CODEX_TOML = path.join(HOME
 const AGY_JSON = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
 const DSH = process.env.DSH_HOME || path.join(HOME, '.dsh'), DSH_PATCH = path.join(DSH, 'profiles', 'desktop', 'cordis.patch.yml');
 const LEADS = ['claude', 'codex', 'agy', 'dsh'];
-const APP_DIR = { claude: CLAUDE, codex: path.join(HOME, '.codex'), agy: path.join(HOME, '.gemini', 'antigravity'), dsh: DSH };
+// Made by each app itself on first use. Not ~/.claude, which may hold only the DeepSeek key.
+const APP_DIR = { claude: CLAUDE_JSON, codex: path.join(HOME, '.codex'), agy: path.join(HOME, '.gemini', 'antigravity'), dsh: path.dirname(DSH_PATCH) };
 const SKILLS = { claude: path.join(CLAUDE, 'skills'), codex: path.join(HOME, '.codex', 'skills'), agy: path.join(HOME, '.gemini', 'config', 'skills'), dsh: path.join(DSH, 'skills') };
 const skill = (app, name) => path.join(SKILLS[app], name, 'SKILL.md');
 const BEGIN = '# BEGIN ORCHESTRATOR_AI', END = '# END ORCHESTRATOR_AI';
@@ -103,7 +104,7 @@ Cách dùng (mở app điều phối ở thư mục dự án rồi chat):
   "làm tiếp"                         làm tiếp việc dở theo HANDOFF.md
 Sau khi đổi câu gọi, mở chat mới ở mỗi app để dùng câu mới.`;
 
-function install(lead, quiet = false) {
+function install(lead) {
   if (!LEADS.includes(lead)) throw new Error(`--lead must be one of: ${LEADS.join(', ')}`);
   if (!fs.existsSync(APP_DIR[lead])) throw new Error(`${APP_DIR[lead]} not found: install and open that app once first.`);
   if (path.resolve(HERE).toLowerCase() !== path.resolve(TOOLS).toLowerCase()) {
@@ -121,8 +122,11 @@ function install(lead, quiet = false) {
   if (lead !== 'claude') removeCopy('lam-tiep.md', skill(lead, 'lam-tiep')); // this app now leads instead
   for (const l of leads) if (!MCP[l].has()) MCP[l].add();
   for (const a of ruleApps()) if (!(fs.existsSync(RULES[a]) && read(RULES[a]).includes(ruleBlock(a, leads)))) addBlock(RULES[a], ruleBlock(a, leads), MD_BEGIN, MD_END);
-  if (quiet) return;
-  console.log(`\n✓ Orchestrator AI installed. Leads on this PC: ${leads.join(', ')}. The user still has to: save the DeepSeek key (optional), restart the apps.`);
+}
+function installAll(list) {
+  if (!list.length) throw new Error('No AI app found: install and open Claude Code, Codex, Antigravity or DeepSeek Harness once first.');
+  for (const l of list) install(l);
+  console.log(`\n✓ Orchestrator AI installed. Leads on this PC: ${installedLeads().join(', ')}. The user still has to: save the DeepSeek key (optional), restart the apps.`);
   console.log(guide());
 }
 
@@ -163,6 +167,6 @@ try {
   if (Number(process.versions.node.split('.')[0]) < 24) throw new Error(`Node 24+ needed, this is ${process.versions.node}`);
   if (process.argv.includes('--check')) process.exitCode = check() ? 0 : 1;
   else if (process.argv.includes('--uninstall')) uninstall();
-  else if (process.argv.includes('--refresh')) { const l = installedLeads(); if (!l.length) throw new Error('Nothing installed yet'); for (const x of l) install(x, true); console.log(`✓ Updated for: ${l.join(', ')}`); }
-  else { const i = process.argv.indexOf('--lead'); install(i > 0 ? process.argv[i + 1] : 'claude'); }
+  else if (process.argv.includes('--refresh')) { const l = installedLeads(); if (!l.length) throw new Error('Nothing installed yet'); for (const x of l) install(x); console.log(`✓ Updated for: ${l.join(', ')}`); }
+  else { const i = process.argv.indexOf('--lead'); installAll(i > 0 ? [process.argv[i + 1]] : LEADS.filter(l => fs.existsSync(APP_DIR[l]))); }
 } catch (e) { console.error(`✗ ${e.message}`); process.exitCode = 1; }

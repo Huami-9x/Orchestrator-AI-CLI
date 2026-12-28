@@ -8,10 +8,10 @@ import path from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
 import { after, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { build, FILES, LEADS } from './build.mjs';
+import { build, FILE, FILES } from './build.mjs';
 import { codexFullUntil } from './src/team.mjs';
 
-const md = path.resolve(import.meta.dirname, LEADS.claude.file);
+const md = path.resolve(import.meta.dirname, FILE);
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch test-')));
 after(() => fs.rmSync(home, { recursive: true, force: true }));
 // Stand-ins for the three official CLIs: they answer the probes and run a job from the prompt.
@@ -43,7 +43,7 @@ const write = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs
 const node = (...args) => spawnSync(process.execPath, args, { env, encoding: 'utf8' });
 const json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 
-test('the .md files are up to date', () => { for (const id in LEADS) assert.equal(fs.readFileSync(path.resolve(import.meta.dirname, LEADS[id].file), 'utf8').replace(/\r\n/g, '\n'), build(id), id); });
+test('CAI-DAT.md is up to date', () => { assert.equal(fs.readFileSync(md, 'utf8').replace(/\r\n/g, '\n'), build()); assert.ok(!build().includes('{{LEAD}}')); });
 
 for (const [shell, args] of [['powershell', ['-NoProfile', '-Command']], [process.env.SHELL || 'bash', ['-c']]]) {
   test(`extract command works in ${path.basename(shell)}`, () => {
@@ -65,7 +65,7 @@ test('install keeps settings, can run twice; uninstall restores', () => {
   write(p('.gemini', 'config', 'mcp_config.json'), JSON.stringify({ mcpServers: { blender: { command: 'b' } } }));
   fs.mkdirSync(p('.gemini', 'antigravity'), { recursive: true });
   write(p('.claude', 'agents', 'fast-scout.md'), 'old scout\n');
-  for (let i = 0; i < 2; i++) { const r = node(path.join(tools, 'install.mjs')); assert.equal(r.status, 0, r.stdout + r.stderr); }
+  for (let i = 0; i < 2; i++) { const r = node(path.join(tools, 'install.mjs'), '--lead', 'claude'); assert.equal(r.status, 0, r.stdout + r.stderr); }
 
   assert.deepEqual(json(p('.claude', 'settings.json')), settings);
   assert.deepEqual(Object.keys(json(p('.claude.json')).mcpServers).sort(), ['deepseek_worker', 'mine', 'team_workers']);
@@ -79,7 +79,7 @@ test('install keeps settings, can run twice; uninstall restores', () => {
     ['✗ DeepSeek key saved (only the user can do this)'], check);
 
   fs.appendFileSync(p('.claude', 'skills', 'team-ai', 'SKILL.md'), 'older version\n'); // upgrade over our own file
-  assert.equal(node(path.join(tools, 'install.mjs')).status, 0);
+  assert.equal(node(path.join(tools, 'install.mjs'), '--lead', 'claude').status, 0);
 
   const u = node(path.join(tools, 'install.mjs'), '--uninstall');
   assert.equal(u.status, 0, u.stdout + u.stderr);
@@ -115,7 +115,7 @@ test('team choice', () => {
 
 test('Codex and Antigravity can lead too, next to Claude', () => {
   const inst = (...a) => { const r = node(path.join(tools, 'install.mjs'), ...a); assert.equal(r.status, 0, r.stdout + r.stderr); };
-  inst(); inst('--lead', 'codex'); inst('--lead', 'agy'); inst('--lead', 'codex');
+  inst('--lead', 'claude'); inst('--lead', 'codex'); inst('--lead', 'agy'); inst('--lead', 'codex');
   const leads = [p('.claude', 'skills', 'team-ai'), p('.codex', 'skills', 'team-ai'), p('.gemini', 'config', 'skills', 'team-ai')];
   for (const d of leads) assert.ok(fs.existsSync(path.join(d, 'SKILL.md')), d);
   for (const d of [p('.codex', 'skills', 'lam-tiep'), p('.gemini', 'config', 'skills', 'lam-tiep')]) assert.ok(!fs.existsSync(d), d);
@@ -152,7 +152,7 @@ test('DeepSeek Harness can lead; the user\'s own patch rows survive', () => {
 
   const own = '# my layer\n- id: ui-chat\n  config:\n    transcriptView: detailed\n';
   write(patch, own);
-  ok(inst()); assert.ok(fs.existsSync(resume)); assert.equal(text(), own, 'not a lead: no MCP servers');
+  ok(inst('--lead', 'claude')); assert.ok(fs.existsSync(resume)); assert.equal(text(), own, 'not a lead: no MCP servers');
   ok(inst('--lead', 'dsh')); ok(inst('--lead', 'dsh'));
   assert.ok(fs.existsSync(lead) && !fs.existsSync(resume));
   assert.ok(text().startsWith(own), text());
@@ -185,6 +185,25 @@ test('DeepSeek Harness can lead; the user\'s own patch rows survive', () => {
   const board = JSON.parse(JSON.parse(r.stdout).result.content[0].text).bang;
   assert.match(board, /điều phối: DeepSeek Harness/);
   assert.match(board, /^2\. Codex ✓/m);
+});
+
+test('without --lead every app on this PC can lead; missing apps are skipped', () => {
+  const inst = (...a) => { const r = node(path.join(tools, 'install.mjs'), ...a); assert.equal(r.status, 0, r.stdout + r.stderr); return r.stdout; };
+  const claude = fs.readFileSync(p('.claude.json'), 'utf8');
+  fs.mkdirSync(p('.dsh', 'skills'), { recursive: true }); // the Harness app itself was never opened: no desktop profile
+  assert.match(inst(), /Leads on this PC: claude, codex, agy\./);
+  assert.ok(!fs.existsSync(p('.dsh', 'profiles')));
+  write(p('.dsh', 'profiles', 'desktop', 'cordis.patch.yml'), '[]\n');
+  const out = inst(); // an app added later: run it again
+  assert.match(out, /Leads on this PC: claude, codex, agy, dsh\./);
+  assert.equal(out.split('Cách dùng').length, 2, 'the guide is shown once');
+  inst('--uninstall');
+  fs.rmSync(p('.claude.json')); // ~/.claude alone may only hold the DeepSeek key
+  assert.match(inst(), /Leads on this PC: codex, agy, dsh\./);
+  inst('--uninstall');
+  fs.rmSync(p('.dsh'), { recursive: true }); fs.writeFileSync(p('.claude.json'), claude);
+  const none = spawnSync(process.execPath, [path.join(tools, 'install.mjs')], { env: { ...env, USERPROFILE: p('empty'), HOME: p('empty') }, encoding: 'utf8' });
+  assert.equal(none.status, 1); assert.match(none.stderr, /No AI app found/);
 });
 
 test('Codex limits are read from its newest log', () => {
