@@ -68,7 +68,7 @@ Chỉ người dùng được đổi điều phối và đổi team.
 | deepseek | `deepseek_code`, `deepseek_reason` với `project_dir` là gốc dự án | test hàng loạt, khung code, tài liệu, ý kiến thứ hai |
 | fast-scout | subagent `fast-scout` (chỉ Claude) | dò file, tóm tắt log |
 
-`giao_viec` dùng model và mức suy nghĩ người dùng đã chọn trong `team.json`. Chỉ truyền `model` / `effort` khi muốn hạ mức cho việc vặt (ví dụ `effort="low"` cho đổi tên, sửa chữ).
+`giao_viec` dùng model và mức suy nghĩ người dùng đã chọn trong `team.json`. Chỉ truyền `model` / `effort` khi muốn hạ mức cho việc vặt (ví dụ `effort="low"` cho đổi tên, sửa chữ). Khi việc cần công cụ tích hợp sẵn (ví dụ nhờ Antigravity xuất tài nguyên vào một thư mục con của dự án bằng `--add-dir`, hoặc nạp thêm MCP desktop cho Claude qua biến môi trường `ORCHESTRATOR_CLAUDE_MCP_CONFIG`), truyền thêm `che_do="desktop"` và `thu_muc_xuat` (ví dụ `"assets/generated"`); `xem_viec` sẽ trả thêm danh sách `tep_xuat` đã tạo.
 
 Mỗi lần giao việc, ghi việc đó vào `TASKS.md` ở gốc dự án, mỗi dòng: `- [ ] T01 | [codex] việc | Files: ... | Done: lệnh kiểm tra`. Dấu: `[ ]` chờ, `[/]` đang làm, `[x]` xong, `[!]` vướng. Số việc đánh tiếp sau số lớn nhất đã có trong `TASKS.md`, dùng đúng số đó làm `ma`. Đợt cũ đã xong hết thì gom gọn, không xóa dòng đang `[/]`.
 

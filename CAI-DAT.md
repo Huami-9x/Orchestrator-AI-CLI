@@ -157,7 +157,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = os.homedir(), CLAUDE = path.join(HOME, '.claude');
 const TOOLS = path.join(HOME, 'Tools', 'orchestrator-ai'), NEXUS = path.join(HOME, 'Tools', 'Ui_Nexus_Agent');
-const SCRIPTS = ['install.mjs', 'team.mjs', 'workers.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
+const SCRIPTS = ['install.mjs', 'team.mjs', 'workers.mjs', 'desktop.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 // MCP servers each lead gets: name -> script.
 const SERVERS = { deepseek_worker: 'deepseek-mcp.mjs', team_workers: 'workers.mjs' };
 const script = f => path.join(TOOLS, f).replace(/\\/g, '/');
@@ -563,6 +563,7 @@ import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cliCmd, LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
+import { desktopBrief, desktopCommand, diffDir, MODES, resolveOutputDir, snapshotDir } from './desktop.mjs';
 
 const WORKERS = ['claude', 'codex', 'agy'];
 const QUOTA = /usage limit|limit reached|hit your .{0,20}limit|rate.?limit|quota|exhausted|resource_exhausted|\b429\b|too many requests|out of credits|insufficient balance/i;
@@ -579,12 +580,12 @@ Câu trả lời cuối: dòng đầu "STATUS: DONE | ${j.ma}" (xong và kiểm 
 ${j.viec}`;
 
 // The command line for each CLI. Workers may edit the project and run commands their own guard allows; never "skip all permissions".
-function command(j) {
+function command(j, text) {
   const m = j.model && j.model !== 'default' ? j.model : '', e = j.effort && j.effort !== 'default' ? j.effort : '';
   if (j.ai === 'claude') return { args: ['-p', '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: true };
   if (j.ai === 'codex') return { args: ['exec', '--cd', j.du_an, '-s', 'workspace-write', '--skip-git-repo-check', '--json', '-o', j.ket_qua_file,
     ...(m ? ['-m', m] : []), ...(e ? ['-c', `model_reasoning_effort=${e}`] : []), '-'], stdin: true };
-  return { args: ['-p', brief('agy', j), '--mode', 'auto', '--output-format', 'stream-json', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: false };
+  return { args: ['-p', text, '--mode', 'auto', '--output-format', 'stream-json', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: false };
 }
 
 // One readable line per CLI event, for <id>.log.
@@ -614,19 +615,32 @@ function finalAnswer(j, raw) {
 async function runJob(file) {
   const j = readJob(file), cmd = cliCmd(j.ai), log = file.replace(/\.json$/, '.log');
   if (!cmd) return writeJob(file, { ...j, trang_thai: 'loi', ket_qua: `Không tìm thấy CLI của ${j.ai} trên máy`, xong_luc: new Date().toISOString() });
-  const { args, stdin } = command(j), out = fs.createWriteStream(log, { flags: 'a' });
+  const isDesktop = j.che_do === 'desktop';
+  const outDir = j.thu_muc_xuat ? resolveOutputDir(j.du_an, j.thu_muc_xuat) : null;
+  let before = null;
+  if (isDesktop && outDir) { fs.mkdirSync(outDir, { recursive: true }); before = snapshotDir(outDir); }
+  const text = isDesktop ? desktopBrief(brief(j.ai, j), outDir) : brief(j.ai, j);
+  const base = command(j, text);
+  let cmdSpec;
+  try { cmdSpec = isDesktop ? desktopCommand(j, base, outDir) : base; } catch (e) {
+    return writeJob(file, { ...j, trang_thai: 'loi', ket_qua: e.message, xong_luc: new Date().toISOString() });
+  }
+  const { args, stdin } = cmdSpec;
+  const out = fs.createWriteStream(log, { flags: 'a' });
   const c = spawn(cmd[0], [...cmd.slice(1), ...args], { cwd: j.du_an, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   writeJob(file, { ...j, pid_cli: c.pid });
   let raw = '', buf = '';
   const take = d => { raw += d; buf += d; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) { const r = readable(l); if (r) out.write(`${r}\n`); } };
   c.stdout.on('data', take); c.stderr.on('data', take);
-  c.stdin.end(stdin ? brief(j.ai, j) : '');
+  c.stdin.end(stdin ? text : '');
   const code = await new Promise(res => { c.on('error', () => res(-1)); c.on('close', res); });
   out.end(buf);
   const answer = finalAnswer(j, raw), tail = raw.slice(-3000), now = readJob(file);
   if (now.trang_thai === 'da_huy') return;
   const state = code === 0 && answer ? 'xong' : QUOTA.test(tail) ? 'het_han_muc' : LOGIN.test(tail) ? 'chua_dang_nhap' : 'loi';
-  writeJob(file, { ...now, trang_thai: state, ma_thoat: code, ket_qua: answer || tail.slice(-1500), xong_luc: new Date().toISOString() });
+  let tep_xuat;
+  if (isDesktop && outDir) { try { tep_xuat = diffDir(before, outDir, j.du_an); } catch { tep_xuat = []; } }
+  writeJob(file, { ...now, trang_thai: state, ma_thoat: code, ket_qua: answer || tail.slice(-1500), ...(tep_xuat && { tep_xuat }), xong_luc: new Date().toISOString() });
 }
 
 function checkProject(dir) {
@@ -634,11 +648,15 @@ function checkProject(dir) {
   return path.resolve(dir);
 }
 
-function giao({ du_an, ai, viec, ma, model, effort }) {
+function giao({ du_an, ai, viec, ma, model, effort, che_do, thu_muc_xuat }) {
   const dir = checkProject(du_an), team = readTeam(dir);
   if (!WORKERS.includes(ai)) throw new Error(`ai phải là: ${WORKERS.join(', ')}`);
   if (ai !== team.lead && !team.ai.includes(ai)) throw new Error(`${ai} không có trong team dự án này (.claude/team.json). Người dùng chọn team bằng "team.mjs chon".`);
   if (!String(viec || '').trim()) throw new Error('viec trống');
+  const mode = che_do || 'cli';
+  if (!MODES.includes(mode)) throw new Error(`che_do phải là: ${MODES.join(', ')}`);
+  if (thu_muc_xuat && mode !== 'desktop') throw new Error('thu_muc_xuat chỉ dùng với che_do="desktop"');
+  if (thu_muc_xuat) resolveOutputDir(dir, thu_muc_xuat);
   fs.mkdirSync(jobsDir(dir), { recursive: true });
   const used = fs.readdirSync(jobsDir(dir)).map(f => Number(f.match(/^T(\d+)\.json$/)?.[1] || 0));
   const id = ma ? String(ma).trim().toUpperCase() : `T${String(Math.max(0, ...used) + 1).padStart(2, '0')}`;
@@ -647,16 +665,17 @@ function giao({ du_an, ai, viec, ma, model, effort }) {
   if (fs.existsSync(file) && readJob(file).trang_thai === 'dang_lam') throw new Error(`${id} đang chạy`);
   const pick = team.models[ai] || {};
   const job = { ma: id, ai, du_an: dir, viec: String(viec), model: model || pick.model || 'default', effort: effort || pick.effort || 'default',
+    ...(mode !== 'cli' && { che_do: mode }), ...(thu_muc_xuat && { thu_muc_xuat: String(thu_muc_xuat).trim() }),
     trang_thai: 'dang_lam', bat_dau: new Date().toISOString(), ket_qua_file: path.join(jobsDir(dir), `${id}.txt`) };
   fs.rmSync(file.replace(/\.json$/, '.log'), { force: true }); fs.rmSync(job.ket_qua_file, { force: true });
   writeJob(file, job);
   const r = spawn(process.execPath, [fileURLToPath(import.meta.url), 'chay', file], { detached: true, stdio: 'ignore', windowsHide: true });
   writeJob(file, { ...job, pid: r.pid }); r.unref();
-  return { ma: id, ai, model: job.model, effort: job.effort, trang_thai: 'dang_lam', log: file.replace(/\.json$/, '.log'),
+  return { ma: id, ai, model: job.model, effort: job.effort, ...(job.che_do && { che_do: job.che_do }), trang_thai: 'dang_lam', log: file.replace(/\.json$/, '.log'),
     tiep: `Gọi xem_viec(du_an, ma="${id}", cho_giay=300) để chờ kết quả.` };
 }
 
-const show = j => ({ ma: j.ma, ai: j.ai, model: j.model, effort: j.effort, trang_thai: j.trang_thai, bat_dau: j.bat_dau, xong_luc: j.xong_luc, ket_qua: j.ket_qua, log: path.join(jobsDir(j.du_an), `${j.ma}.log`) });
+const show = j => ({ ma: j.ma, ai: j.ai, model: j.model, effort: j.effort, ...(j.che_do && { che_do: j.che_do }), ...(j.thu_muc_xuat && { thu_muc_xuat: j.thu_muc_xuat }), ...(j.tep_xuat && { tep_xuat: j.tep_xuat }), trang_thai: j.trang_thai, bat_dau: j.bat_dau, xong_luc: j.xong_luc, ket_qua: j.ket_qua, log: path.join(jobsDir(j.du_an), `${j.ma}.log`) });
 function current(file) { // a runner that died without writing its end is reported, not left "running" forever
   const j = readJob(file);
   if (j.trang_thai === 'dang_lam' && j.pid && !alive(j.pid)) { const d = { ...j, trang_thai: 'loi', ket_qua: 'Tiến trình chạy việc đã dừng bất thường. Xem log.' }; writeJob(file, d); return d; }
@@ -733,11 +752,13 @@ async function chon({ du_an, tra_loi }) {
 
 const dir = { type: 'string', description: 'Đường dẫn tuyệt đối tới thư mục gốc dự án.' };
 const tools = [
-  { name: 'giao_viec', description: 'Giao một việc cho Claude, Codex hoặc Antigravity. Thợ chạy ngầm bằng CLI chính chủ trong thư mục dự án, không cần mở app của nó. Trả về ngay mã việc; lấy kết quả bằng xem_viec.',
+  { name: 'giao_viec', description: 'Giao một việc cho Claude, Codex hoặc Antigravity. Mặc định chạy ngầm bằng CLI chính chủ; dùng che_do="desktop" khi cần công cụ tích hợp của ứng dụng desktop (tạo ảnh, trình duyệt, MCP). Trả về ngay mã việc; lấy kết quả bằng xem_viec.',
     inputSchema: { type: 'object', required: ['du_an', 'ai', 'viec'], properties: { du_an: dir, ai: { type: 'string', enum: WORKERS },
       viec: { type: 'string', description: 'Nội dung việc: việc gì, chỉ sửa file nào, giữ nguyên gì, lệnh kiểm tra.' },
       ma: { type: 'string', description: 'Mã việc như T05 (theo TASKS.md). Bỏ trống thì tự đánh số.' },
-      model: { type: 'string', description: 'Bỏ trống = model đã chọn cho thợ này trong team.json.' }, effort: { type: 'string', description: 'Mức suy nghĩ. Bỏ trống = theo team.json.' } } } },
+      model: { type: 'string', description: 'Bỏ trống = model đã chọn cho thợ này trong team.json.' }, effort: { type: 'string', description: 'Mức suy nghĩ. Bỏ trống = theo team.json.' },
+      che_do: { type: 'string', enum: MODES, description: 'cli (mặc định) hoặc desktop (khi cần công cụ tích hợp như tạo ảnh, trình duyệt, MCP desktop).' },
+      thu_muc_xuat: { type: 'string', description: 'Thư mục con trong dự án để thợ lưu tài nguyên tạo ra (ví dụ "assets/generated").' } } } },
   { name: 'xem_viec', description: 'Xem một việc (chờ tới cho_giay giây, tối đa 300, nếu còn đang làm), hoặc liệt kê mọi việc khi bỏ trống ma. trang_thai: dang_lam, xong, loi, het_han_muc, chua_dang_nhap, da_huy.',
     inputSchema: { type: 'object', required: ['du_an'], properties: { du_an: dir, ma: { type: 'string' }, cho_giay: { type: 'number' } } } },
   { name: 'chon_team', description: 'Bảng điểm danh đánh số: AI nào có mặt, đang dùng model gì, quota. Gọi không có tra_loi để lấy "bang"; người dùng gõ một dòng thì gọi lại với tra_loi để lưu team.',
@@ -774,6 +795,104 @@ async function serve() {
 
 if (process.argv[2] === 'chay') await runJob(path.resolve(process.argv[3]));
 else await serve();
+~~~~~~
+
+<!-- FILE: desktop.mjs -->
+~~~~~~js
+// Desktop-mode adapter for team_workers: supports tasks needing built-in tools
+// (e.g. Antigravity --add-dir for generated assets, Claude --mcp-config for desktop MCP).
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const MODES = ['cli', 'desktop'];
+const FORBIDDEN_TOP = new Set(['.git', '.claude']);
+
+const isOutside = (root, target) => {
+  const rel = path.relative(root, target);
+  return !rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+};
+
+// Validates thu_muc_xuat stays strictly inside du_an (resolving existing symlinks/junctions),
+// is not inside .git/.claude, and does not point to an existing regular file.
+export function resolveOutputDir(du_an, thu_muc_xuat) {
+  if (!thu_muc_xuat) return null;
+  const raw = String(thu_muc_xuat).trim();
+  if (!raw) return null;
+  const realRoot = fs.realpathSync(path.resolve(du_an));
+  const target = path.resolve(realRoot, raw);
+  if (isOutside(realRoot, target)) {
+    throw new Error(`thu_muc_xuat phải là thư mục con nằm trong dự án: ${raw}`);
+  }
+  const badSeg = path.relative(realRoot, target).split(path.sep).find(s => FORBIDDEN_TOP.has(s.toLowerCase()));
+  if (badSeg) {
+    throw new Error(`thu_muc_xuat không được nằm trong ${badSeg}: ${raw}`);
+  }
+  let probe = target;
+  while (!fs.existsSync(probe)) {
+    const parent = path.dirname(probe);
+    if (parent === probe) break;
+    probe = parent;
+  }
+  const realProbe = fs.realpathSync(probe);
+  if (realProbe !== realRoot && isOutside(realRoot, realProbe)) {
+    throw new Error(`thu_muc_xuat trỏ ra ngoài dự án qua liên kết: ${raw}`);
+  }
+  if (fs.existsSync(target) && !fs.statSync(target).isDirectory()) {
+    throw new Error(`thu_muc_xuat trùng với một tệp đã tồn tại: ${raw}`);
+  }
+  return target;
+}
+
+export function desktopBrief(baseBrief, outDir) {
+  const extra = [
+    'Chế độ: desktop — sử dụng các công cụ tích hợp sẵn mà AI của bạn hỗ trợ (như tạo ảnh, trình duyệt, MCP đã cấu hình) khi việc yêu cầu.',
+    ...(outDir ? [`Thư mục xuất tài nguyên được phép: ${outDir} (lưu toàn bộ tệp tạo ra vào thư mục này và liệt kê đường dẫn trong báo cáo).`] : []),
+  ];
+  return `${baseBrief}\n\n${extra.join('\n')}`;
+}
+
+export function desktopCommand(j, baseCmd, outDir) {
+  const args = [...baseCmd.args];
+  if (j.ai === 'agy') {
+    if (outDir) args.push('--add-dir', outDir);
+  } else if (j.ai === 'claude') {
+    const cfg = process.env.ORCHESTRATOR_CLAUDE_MCP_CONFIG?.trim();
+    if (cfg) {
+      if (!fs.existsSync(cfg)) throw new Error(`Không tìm thấy tệp ORCHESTRATOR_CLAUDE_MCP_CONFIG: ${cfg}`);
+      args.push('--mcp-config', cfg);
+    }
+  }
+  return { ...baseCmd, args };
+}
+
+export function snapshotDir(dir) {
+  const map = new Map();
+  if (!dir || !fs.existsSync(dir)) return map;
+  const walk = d => {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile()) {
+        try {
+          const st = fs.statSync(full);
+          map.set(full, `${st.size}:${st.mtimeMs}`);
+        } catch { /* temp file vanished */ }
+      }
+    }
+  };
+  walk(dir);
+  return map;
+}
+
+export function diffDir(before, dir, baseDir) {
+  const after = snapshotDir(dir), changed = [];
+  for (const [full, sig] of after) {
+    if (before.get(full) !== sig) changed.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+  }
+  return changed.sort();
+}
 ~~~~~~
 
 <!-- FILE: picker.mjs -->
@@ -1047,7 +1166,7 @@ Chỉ người dùng được đổi điều phối và đổi team.
 | deepseek | `deepseek_code`, `deepseek_reason` với `project_dir` là gốc dự án | test hàng loạt, khung code, tài liệu, ý kiến thứ hai |
 | fast-scout | subagent `fast-scout` (chỉ Claude) | dò file, tóm tắt log |
 
-`giao_viec` dùng model và mức suy nghĩ người dùng đã chọn trong `team.json`. Chỉ truyền `model` / `effort` khi muốn hạ mức cho việc vặt (ví dụ `effort="low"` cho đổi tên, sửa chữ).
+`giao_viec` dùng model và mức suy nghĩ người dùng đã chọn trong `team.json`. Chỉ truyền `model` / `effort` khi muốn hạ mức cho việc vặt (ví dụ `effort="low"` cho đổi tên, sửa chữ). Khi việc cần công cụ tích hợp sẵn (ví dụ nhờ Antigravity xuất tài nguyên vào một thư mục con của dự án bằng `--add-dir`, hoặc nạp thêm MCP desktop cho Claude qua biến môi trường `ORCHESTRATOR_CLAUDE_MCP_CONFIG`), truyền thêm `che_do="desktop"` và `thu_muc_xuat` (ví dụ `"assets/generated"`); `xem_viec` sẽ trả thêm danh sách `tep_xuat` đã tạo.
 
 Mỗi lần giao việc, ghi việc đó vào `TASKS.md` ở gốc dự án, mỗi dòng: `- [ ] T01 | [codex] việc | Files: ... | Done: lệnh kiểm tra`. Dấu: `[ ]` chờ, `[/]` đang làm, `[x]` xong, `[!]` vướng. Số việc đánh tiếp sau số lớn nhất đã có trong `TASKS.md`, dùng đúng số đó làm `ma`. Đợt cũ đã xong hết thì gom gọn, không xóa dòng đang `[/]`.
 

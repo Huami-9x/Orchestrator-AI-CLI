@@ -9,6 +9,7 @@ import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cliCmd, LEVEL, NAME, readTeam, saveTeam, status } from './team.mjs';
+import { desktopBrief, desktopCommand, diffDir, MODES, resolveOutputDir, snapshotDir } from './desktop.mjs';
 
 const WORKERS = ['claude', 'codex', 'agy'];
 const QUOTA = /usage limit|limit reached|hit your .{0,20}limit|rate.?limit|quota|exhausted|resource_exhausted|\b429\b|too many requests|out of credits|insufficient balance/i;
@@ -25,12 +26,12 @@ Câu trả lời cuối: dòng đầu "STATUS: DONE | ${j.ma}" (xong và kiểm 
 ${j.viec}`;
 
 // The command line for each CLI. Workers may edit the project and run commands their own guard allows; never "skip all permissions".
-function command(j) {
+function command(j, text) {
   const m = j.model && j.model !== 'default' ? j.model : '', e = j.effort && j.effort !== 'default' ? j.effort : '';
   if (j.ai === 'claude') return { args: ['-p', '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: true };
   if (j.ai === 'codex') return { args: ['exec', '--cd', j.du_an, '-s', 'workspace-write', '--skip-git-repo-check', '--json', '-o', j.ket_qua_file,
     ...(m ? ['-m', m] : []), ...(e ? ['-c', `model_reasoning_effort=${e}`] : []), '-'], stdin: true };
-  return { args: ['-p', brief('agy', j), '--mode', 'auto', '--output-format', 'stream-json', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: false };
+  return { args: ['-p', text, '--mode', 'auto', '--output-format', 'stream-json', ...(m ? ['--model', m] : []), ...(e ? ['--effort', e] : [])], stdin: false };
 }
 
 // One readable line per CLI event, for <id>.log.
@@ -60,19 +61,32 @@ function finalAnswer(j, raw) {
 async function runJob(file) {
   const j = readJob(file), cmd = cliCmd(j.ai), log = file.replace(/\.json$/, '.log');
   if (!cmd) return writeJob(file, { ...j, trang_thai: 'loi', ket_qua: `Không tìm thấy CLI của ${j.ai} trên máy`, xong_luc: new Date().toISOString() });
-  const { args, stdin } = command(j), out = fs.createWriteStream(log, { flags: 'a' });
+  const isDesktop = j.che_do === 'desktop';
+  const outDir = j.thu_muc_xuat ? resolveOutputDir(j.du_an, j.thu_muc_xuat) : null;
+  let before = null;
+  if (isDesktop && outDir) { fs.mkdirSync(outDir, { recursive: true }); before = snapshotDir(outDir); }
+  const text = isDesktop ? desktopBrief(brief(j.ai, j), outDir) : brief(j.ai, j);
+  const base = command(j, text);
+  let cmdSpec;
+  try { cmdSpec = isDesktop ? desktopCommand(j, base, outDir) : base; } catch (e) {
+    return writeJob(file, { ...j, trang_thai: 'loi', ket_qua: e.message, xong_luc: new Date().toISOString() });
+  }
+  const { args, stdin } = cmdSpec;
+  const out = fs.createWriteStream(log, { flags: 'a' });
   const c = spawn(cmd[0], [...cmd.slice(1), ...args], { cwd: j.du_an, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   writeJob(file, { ...j, pid_cli: c.pid });
   let raw = '', buf = '';
   const take = d => { raw += d; buf += d; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) { const r = readable(l); if (r) out.write(`${r}\n`); } };
   c.stdout.on('data', take); c.stderr.on('data', take);
-  c.stdin.end(stdin ? brief(j.ai, j) : '');
+  c.stdin.end(stdin ? text : '');
   const code = await new Promise(res => { c.on('error', () => res(-1)); c.on('close', res); });
   out.end(buf);
   const answer = finalAnswer(j, raw), tail = raw.slice(-3000), now = readJob(file);
   if (now.trang_thai === 'da_huy') return;
   const state = code === 0 && answer ? 'xong' : QUOTA.test(tail) ? 'het_han_muc' : LOGIN.test(tail) ? 'chua_dang_nhap' : 'loi';
-  writeJob(file, { ...now, trang_thai: state, ma_thoat: code, ket_qua: answer || tail.slice(-1500), xong_luc: new Date().toISOString() });
+  let tep_xuat;
+  if (isDesktop && outDir) { try { tep_xuat = diffDir(before, outDir, j.du_an); } catch { tep_xuat = []; } }
+  writeJob(file, { ...now, trang_thai: state, ma_thoat: code, ket_qua: answer || tail.slice(-1500), ...(tep_xuat && { tep_xuat }), xong_luc: new Date().toISOString() });
 }
 
 function checkProject(dir) {
@@ -80,11 +94,15 @@ function checkProject(dir) {
   return path.resolve(dir);
 }
 
-function giao({ du_an, ai, viec, ma, model, effort }) {
+function giao({ du_an, ai, viec, ma, model, effort, che_do, thu_muc_xuat }) {
   const dir = checkProject(du_an), team = readTeam(dir);
   if (!WORKERS.includes(ai)) throw new Error(`ai phải là: ${WORKERS.join(', ')}`);
   if (ai !== team.lead && !team.ai.includes(ai)) throw new Error(`${ai} không có trong team dự án này (.claude/team.json). Người dùng chọn team bằng "team.mjs chon".`);
   if (!String(viec || '').trim()) throw new Error('viec trống');
+  const mode = che_do || 'cli';
+  if (!MODES.includes(mode)) throw new Error(`che_do phải là: ${MODES.join(', ')}`);
+  if (thu_muc_xuat && mode !== 'desktop') throw new Error('thu_muc_xuat chỉ dùng với che_do="desktop"');
+  if (thu_muc_xuat) resolveOutputDir(dir, thu_muc_xuat);
   fs.mkdirSync(jobsDir(dir), { recursive: true });
   const used = fs.readdirSync(jobsDir(dir)).map(f => Number(f.match(/^T(\d+)\.json$/)?.[1] || 0));
   const id = ma ? String(ma).trim().toUpperCase() : `T${String(Math.max(0, ...used) + 1).padStart(2, '0')}`;
@@ -93,16 +111,17 @@ function giao({ du_an, ai, viec, ma, model, effort }) {
   if (fs.existsSync(file) && readJob(file).trang_thai === 'dang_lam') throw new Error(`${id} đang chạy`);
   const pick = team.models[ai] || {};
   const job = { ma: id, ai, du_an: dir, viec: String(viec), model: model || pick.model || 'default', effort: effort || pick.effort || 'default',
+    ...(mode !== 'cli' && { che_do: mode }), ...(thu_muc_xuat && { thu_muc_xuat: String(thu_muc_xuat).trim() }),
     trang_thai: 'dang_lam', bat_dau: new Date().toISOString(), ket_qua_file: path.join(jobsDir(dir), `${id}.txt`) };
   fs.rmSync(file.replace(/\.json$/, '.log'), { force: true }); fs.rmSync(job.ket_qua_file, { force: true });
   writeJob(file, job);
   const r = spawn(process.execPath, [fileURLToPath(import.meta.url), 'chay', file], { detached: true, stdio: 'ignore', windowsHide: true });
   writeJob(file, { ...job, pid: r.pid }); r.unref();
-  return { ma: id, ai, model: job.model, effort: job.effort, trang_thai: 'dang_lam', log: file.replace(/\.json$/, '.log'),
+  return { ma: id, ai, model: job.model, effort: job.effort, ...(job.che_do && { che_do: job.che_do }), trang_thai: 'dang_lam', log: file.replace(/\.json$/, '.log'),
     tiep: `Gọi xem_viec(du_an, ma="${id}", cho_giay=300) để chờ kết quả.` };
 }
 
-const show = j => ({ ma: j.ma, ai: j.ai, model: j.model, effort: j.effort, trang_thai: j.trang_thai, bat_dau: j.bat_dau, xong_luc: j.xong_luc, ket_qua: j.ket_qua, log: path.join(jobsDir(j.du_an), `${j.ma}.log`) });
+const show = j => ({ ma: j.ma, ai: j.ai, model: j.model, effort: j.effort, ...(j.che_do && { che_do: j.che_do }), ...(j.thu_muc_xuat && { thu_muc_xuat: j.thu_muc_xuat }), ...(j.tep_xuat && { tep_xuat: j.tep_xuat }), trang_thai: j.trang_thai, bat_dau: j.bat_dau, xong_luc: j.xong_luc, ket_qua: j.ket_qua, log: path.join(jobsDir(j.du_an), `${j.ma}.log`) });
 function current(file) { // a runner that died without writing its end is reported, not left "running" forever
   const j = readJob(file);
   if (j.trang_thai === 'dang_lam' && j.pid && !alive(j.pid)) { const d = { ...j, trang_thai: 'loi', ket_qua: 'Tiến trình chạy việc đã dừng bất thường. Xem log.' }; writeJob(file, d); return d; }
@@ -179,11 +198,13 @@ async function chon({ du_an, tra_loi }) {
 
 const dir = { type: 'string', description: 'Đường dẫn tuyệt đối tới thư mục gốc dự án.' };
 const tools = [
-  { name: 'giao_viec', description: 'Giao một việc cho Claude, Codex hoặc Antigravity. Thợ chạy ngầm bằng CLI chính chủ trong thư mục dự án, không cần mở app của nó. Trả về ngay mã việc; lấy kết quả bằng xem_viec.',
+  { name: 'giao_viec', description: 'Giao một việc cho Claude, Codex hoặc Antigravity. Mặc định chạy ngầm bằng CLI chính chủ; dùng che_do="desktop" khi cần công cụ tích hợp của ứng dụng desktop (tạo ảnh, trình duyệt, MCP). Trả về ngay mã việc; lấy kết quả bằng xem_viec.',
     inputSchema: { type: 'object', required: ['du_an', 'ai', 'viec'], properties: { du_an: dir, ai: { type: 'string', enum: WORKERS },
       viec: { type: 'string', description: 'Nội dung việc: việc gì, chỉ sửa file nào, giữ nguyên gì, lệnh kiểm tra.' },
       ma: { type: 'string', description: 'Mã việc như T05 (theo TASKS.md). Bỏ trống thì tự đánh số.' },
-      model: { type: 'string', description: 'Bỏ trống = model đã chọn cho thợ này trong team.json.' }, effort: { type: 'string', description: 'Mức suy nghĩ. Bỏ trống = theo team.json.' } } } },
+      model: { type: 'string', description: 'Bỏ trống = model đã chọn cho thợ này trong team.json.' }, effort: { type: 'string', description: 'Mức suy nghĩ. Bỏ trống = theo team.json.' },
+      che_do: { type: 'string', enum: MODES, description: 'cli (mặc định) hoặc desktop (khi cần công cụ tích hợp như tạo ảnh, trình duyệt, MCP desktop).' },
+      thu_muc_xuat: { type: 'string', description: 'Thư mục con trong dự án để thợ lưu tài nguyên tạo ra (ví dụ "assets/generated").' } } } },
   { name: 'xem_viec', description: 'Xem một việc (chờ tới cho_giay giây, tối đa 300, nếu còn đang làm), hoặc liệt kê mọi việc khi bỏ trống ma. trang_thai: dang_lam, xong, loi, het_han_muc, chua_dang_nhap, da_huy.',
     inputSchema: { type: 'object', required: ['du_an'], properties: { du_an: dir, ma: { type: 'string' }, cho_giay: { type: 'number' } } } },
   { name: 'chon_team', description: 'Bảng điểm danh đánh số: AI nào có mặt, đang dùng model gì, quota. Gọi không có tra_loi để lấy "bang"; người dùng gõ một dòng thì gọi lại với tra_loi để lưu team.',

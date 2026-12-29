@@ -31,7 +31,7 @@ let input = ''; process.stdin.on('data', d => input += d).on('end', () => {
     else { require('fs').writeFileSync(a[a.indexOf('-o') + 1], done); say({ type: 'item.completed', item: { type: 'command_execution', command: 'node --test', aggregated_output: 'pass 6' } }); }
   } else if (has('usage')) console.log('Gemini Models\\tWeekly Limit Remaining\\t8%\\t2026\\nGemini Models\\tFive Hour Limit Remaining\\t93%\\t2026');
   else if (has('models')) console.log('Fetching...\\ngemini-4-neon-high\\tGemini Neon (High)\\ngemini-4-neon-low\\tGemini Neon (Low)\\ngemini-pro-orchestrator\\tOrchestrator (Carbon)');
-  else say({ event: 'result', result: { status: 'SUCCESS', response: done } });
+  else { if (has('--add-dir') && prompt.includes('TAO_TEP')) require('fs').writeFileSync(require('path').join(a[a.indexOf('--add-dir') + 1], 'out.txt'), 'ok'); say({ event: 'result', result: { status: 'SUCCESS', response: done } }); }
 });
 `;
 const env = { ...process.env, USERPROFILE: home, HOME: home, LOCALAPPDATA: path.join(home, 'L'), APPDATA: path.join(home, 'R'), ORCH_NO_BROWSER: '1' };
@@ -408,4 +408,45 @@ if (process.argv.includes('--uninstall')) { const o = JSON.parse(fs.readFileSync
   assert.ok(fs.existsSync(p('.claude.json.nexus-gone')));
   assert.ok(!json(p('.claude.json')).mcpServers.ui_nexus_agent);
   node(path.join(tools, 'install.mjs'), '--uninstall');
+});
+
+test('desktop mode: validates output dir, passes --add-dir / --mcp-config without --server, and reports generated files', () => {
+  const dir = p('proj-desktop');
+  write(path.join(dir, '.claude', 'team.json'), JSON.stringify({ lead: 'claude', ai: ['agy'], models: { agy: { model: 'gemini-4-neon-low' } } }));
+  write(path.join(dir, 'existing.txt'), 'file');
+  const mcpCfg = p('claude_desktop_config.json');
+  write(mcpCfg, JSON.stringify({ mcpServers: { demo: { command: 'node' } } }));
+  const call = (name, args, extraEnv = {}) => {
+    const r = spawnSync(process.execPath, [path.join(tools, 'workers.mjs')], { env: { ...env, ...extraEnv }, encoding: 'utf8',
+      input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { du_an: dir, ...args } } }) + '\n' });
+    const msg = JSON.parse(r.stdout.trim().split('\n').pop());
+    return msg.result.isError ? { error: msg.result.content[0].text } : JSON.parse(msg.result.content[0].text);
+  };
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'desktop', thu_muc_xuat: '../outside' }).error, /thư mục con/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'desktop', thu_muc_xuat: '.git/x' }).error, /\.git/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'desktop', thu_muc_xuat: 'nested/.git/exports' }).error, /\.git/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'desktop', thu_muc_xuat: '.claude/x' }).error, /\.claude/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'desktop', thu_muc_xuat: 'existing.txt' }).error, /tệp đã tồn tại/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', thu_muc_xuat: 'assets/gen' }).error, /che_do="desktop"/);
+  assert.match(call('giao_viec', { ai: 'agy', viec: 'tạo ảnh', che_do: 'invalid' }).error, /che_do phải là/);
+
+  const j1 = call('giao_viec', { ai: 'agy', viec: 'TAO_TEP icon', che_do: 'desktop', thu_muc_xuat: 'assets/gen' });
+  assert.equal(j1.ma, 'T01'); assert.equal(j1.che_do, 'desktop');
+  const r1 = call('xem_viec', { ma: 'T01', cho_giay: 60 });
+  assert.equal(r1.trang_thai, 'xong', JSON.stringify(r1));
+  assert.equal(r1.che_do, 'desktop');
+  assert.match(r1.ket_qua, /--add-dir .*assets[\\/]gen/);
+  assert.doesNotMatch(r1.ket_qua, /--server/);
+  assert.deepEqual(r1.tep_xuat, ['assets/gen/out.txt']);
+
+  // Directory name starting with ".." inside project is allowed
+  const jDot = call('giao_viec', { ai: 'agy', viec: 'TAO_TEP dot', che_do: 'desktop', thu_muc_xuat: '..assets' });
+  const rDot = call('xem_viec', { ma: jDot.ma, cho_giay: 60 });
+  assert.equal(rDot.trang_thai, 'xong', JSON.stringify(rDot));
+  assert.deepEqual(rDot.tep_xuat, ['..assets/out.txt']);
+
+  const j2 = call('giao_viec', { ai: 'claude', viec: 'dùng mcp desktop', che_do: 'desktop' }, { ORCHESTRATOR_CLAUDE_MCP_CONFIG: mcpCfg });
+  const r2 = call('xem_viec', { ma: j2.ma, cho_giay: 60 }, { ORCHESTRATOR_CLAUDE_MCP_CONFIG: mcpCfg });
+  assert.equal(r2.trang_thai, 'xong', JSON.stringify(r2));
+  assert.match(r2.ket_qua, /--mcp-config .*claude_desktop_config\.json/);
 });

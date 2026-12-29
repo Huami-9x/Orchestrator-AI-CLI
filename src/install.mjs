@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = os.homedir(), CLAUDE = path.join(HOME, '.claude');
 const TOOLS = path.join(HOME, 'Tools', 'orchestrator-ai'), NEXUS = path.join(HOME, 'Tools', 'Ui_Nexus_Agent');
-const SCRIPTS = ['install.mjs', 'team.mjs', 'workers.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
+const SCRIPTS = ['install.mjs', 'team.mjs', 'workers.mjs', 'desktop.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 // MCP servers each lead gets: name -> script.
 const SERVERS = { deepseek_worker: 'deepseek-mcp.mjs', team_workers: 'workers.mjs' };
 const script = f => path.join(TOOLS, f).replace(/\\/g, '/');

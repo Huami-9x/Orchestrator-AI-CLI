@@ -1,6 +1,6 @@
 // Builds the installer: CAI-DAT.md = huong-dan.md + every file in src/.
 import fs from 'node:fs';
-export const FILES = ['install.mjs', 'team.mjs', 'workers.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
+export const FILES = ['install.mjs', 'team.mjs', 'workers.mjs', 'desktop.mjs', 'picker.mjs', 'deepseek-mcp.mjs', 'SKILL.md', 'fast-scout.md', 'lam-tiep.md'];
 export const FILE = 'CAI-DAT.md';
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 export const build = () => read('huong-dan.md') + FILES.map(f => {
